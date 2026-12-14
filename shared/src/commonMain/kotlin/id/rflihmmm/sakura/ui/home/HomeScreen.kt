@@ -36,18 +36,7 @@ import androidx.compose.ui.unit.sp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import dev.vicart.compose.material.symbols.SymbolIcon
-import org.jetbrains.compose.resources.stringResource
-import sakura.shared.generated.resources.Res
-import sakura.shared.generated.resources.action_manage
-import sakura.shared.generated.resources.action_see_all
-import sakura.shared.generated.resources.app_name
-import sakura.shared.generated.resources.home_greeting
-import sakura.shared.generated.resources.home_my_pockets
-import sakura.shared.generated.resources.home_quick_add
-import sakura.shared.generated.resources.home_recent_transactions
-import sakura.shared.generated.resources.home_remaining_plan
-import sakura.shared.generated.resources.home_total_balance
-import sakura.shared.generated.resources.home_transfer
+import id.rflihmmm.sakura.i18n.sakuraStrings
 
 data class HomePocketPreview(
     val name: String,
@@ -72,12 +61,13 @@ fun HomeScreen(
     userName: String = "Rafli",
     totalBalance: String = "Rp 14.850.000",
     remainingPlan: String = "Rp 1.420.000",
-    onMenuClick: () -> Unit = {},
+    onSettingsClick: () -> Unit = {},
     onQuickAddClick: () -> Unit = {},
     onMovePocketClick: () -> Unit = {},
     onManagePocketsClick: () -> Unit = {},
     onSeeAllTransactionsClick: () -> Unit = {},
 ) {
+    val strings = sakuraStrings()
     val pockets = listOf(
         HomePocketPreview(
             name = "Daily Pocket",
@@ -140,7 +130,7 @@ fun HomeScreen(
         item {
             HomeTopBar(
                 userName = userName,
-                onMenuClick = onMenuClick,
+                onSettingsClick = onSettingsClick,
             )
         }
 
@@ -156,8 +146,8 @@ fun HomeScreen(
 
         item {
             SectionHeader(
-                title = stringResource(Res.string.home_my_pockets),
-                actionText = stringResource(Res.string.action_manage),
+                title = strings.homeMyPockets,
+                actionText = strings.actionManage,
                 onActionClick = onManagePocketsClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -174,8 +164,8 @@ fun HomeScreen(
 
         item {
             SectionHeader(
-                title = stringResource(Res.string.home_recent_transactions),
-                actionText = stringResource(Res.string.action_see_all),
+                title = strings.homeRecentTransactions,
+                actionText = strings.actionSeeAll,
                 onActionClick = onSeeAllTransactionsClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -193,8 +183,9 @@ fun HomeScreen(
 @Composable
 private fun HomeTopBar(
     userName: String,
-    onMenuClick: () -> Unit,
+    onSettingsClick: () -> Unit,
 ) {
+    val strings = sakuraStrings()
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -220,13 +211,13 @@ private fun HomeTopBar(
 
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = stringResource(Res.string.home_greeting, userName),
+                text = strings.homeGreeting(userName),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Text(
-                text = stringResource(Res.string.app_name),
+                text = strings.appName,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -237,14 +228,14 @@ private fun HomeTopBar(
             color = MaterialTheme.colorScheme.primaryContainer,
             shape = CircleShape,
             modifier = Modifier
-                .size(width = 40.dp, height = 32.dp)
+                .size(width = 40.dp, height = 36.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onMenuClick),
+                .clickable(onClick = onSettingsClick),
         ) {
             Box(contentAlignment = Alignment.Center) {
                 MaterialSymbol.Filled.Rounded(
-                    icon = MaterialSymbols.MENU,
-                    weight = FontWeight.Bold,
+                    icon = MaterialSymbols.SETTINGS,
+                    weight = FontWeight.SemiBold,
                     size = 20.dp,
                     tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
@@ -285,13 +276,14 @@ private fun HeroBalanceCard(
                 .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)),
         )
 
+        val strings = sakuraStrings()
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(24.dp),
         ) {
             Text(
-                text = stringResource(Res.string.home_total_balance),
+                text = strings.homeTotalBalance,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = MaterialTheme.colorScheme.primaryContainer,
@@ -309,7 +301,7 @@ private fun HeroBalanceCard(
                 shape = CircleShape,
             ) {
                 Text(
-                    text = stringResource(Res.string.home_remaining_plan, remainingPlan),
+                    text = strings.homeRemainingPlan(remainingPlan),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -322,14 +314,14 @@ private fun HeroBalanceCard(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 HeroPillButton(
-                    text = stringResource(Res.string.home_quick_add),
+                    text = strings.homeQuickAdd,
                     backgroundColor = MaterialTheme.colorScheme.primaryContainer,
                     contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                     onClick = onQuickAddClick,
                     modifier = Modifier.weight(1f),
                 )
                 HeroPillButton(
-                    text = stringResource(Res.string.home_transfer),
+                    text = strings.homeTransfer,
                     backgroundColor = Color.White,
                     contentColor = MaterialTheme.colorScheme.primary,
                     onClick = onMovePocketClick,

@@ -1,10 +1,16 @@
 package id.rflihmmm.sakura.db
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import id.rflihmmm.sakura.data.PreferencesRepository
+import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.i18n.AppLanguage
+import id.rflihmmm.sakura.platform.AppIconVariant
+import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class SakuraDatabaseTest {
     private fun createInMemoryDatabase(): SakuraDatabase {
@@ -131,5 +137,31 @@ class SakuraDatabaseTest {
         val summary = queries.sumExpenseByCategoryInRange(now - 1000L, now + 1000L).executeAsList()
         val foodTotal = summary.first { it.category_id == foodParent.id }.total_spent
         assertEquals(88_000L, foodTotal.toLong())
+    }
+
+    @Test
+    fun preferencesRepositoryPersistsAllSettingsAcrossReload() {
+        val db = createInMemoryDatabase()
+        val repo = PreferencesRepository(db, nowProvider = { 1_765_700_005_000L })
+        assertNull(repo.state.value.darkModeOverride)
+
+        repo.setUserName("Sakura User")
+        repo.setThemeColor(SakuraThemeColor.VIOLET)
+        repo.setDarkMode(true)
+        repo.setAppIconVariant(AppIconVariant.BLUE)
+        repo.setLanguage(AppLanguage.ID)
+        repo.setCurrency(SakuraCurrency.USD)
+        repo.setReminderEnabled(false)
+        repo.setReminderTime("08:00")
+
+        val reloaded = PreferencesRepository(db).state.value
+        assertEquals("Sakura User", reloaded.userName)
+        assertEquals(SakuraThemeColor.VIOLET, reloaded.themeColor)
+        assertEquals(true, reloaded.darkModeOverride)
+        assertEquals(AppIconVariant.BLUE, reloaded.appIconVariant)
+        assertEquals(AppLanguage.ID, reloaded.language)
+        assertEquals(SakuraCurrency.USD, reloaded.currency)
+        assertEquals(false, reloaded.reminderEnabled)
+        assertEquals("08:00", reloaded.reminderTime)
     }
 }

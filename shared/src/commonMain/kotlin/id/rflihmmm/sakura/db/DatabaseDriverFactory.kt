@@ -16,6 +16,7 @@ object PreferenceKeys {
     const val REMINDER_TIME: String = "reminder_time"
     const val BIOMETRIC_ENABLED: String = "biometric_enabled"
     const val LANGUAGE: String = "language"
+    const val USER_NAME: String = "user_name"
 }
 
 object SakuraDatabaseFactory {
@@ -34,13 +35,14 @@ object SakuraDatabaseFactory {
             val defaultPrefs = listOf(
                 PreferenceKeys.THEME_COLOR to "pink",
                 PreferenceKeys.APP_ICON_VARIANT to "pink",
-                PreferenceKeys.DARK_MODE to "false",
+                PreferenceKeys.DARK_MODE to "system",
                 PreferenceKeys.CURRENCY_CODE to "IDR",
                 PreferenceKeys.CYCLE_START_DAY to "1",
                 PreferenceKeys.REMINDER_ENABLED to "true",
                 PreferenceKeys.REMINDER_TIME to "20:00",
                 PreferenceKeys.BIOMETRIC_ENABLED to "true",
                 PreferenceKeys.LANGUAGE to "en",
+                PreferenceKeys.USER_NAME to "Rafli",
             )
             defaultPrefs.forEach { (key, value) ->
                 queries.insertPreferenceIfAbsent(

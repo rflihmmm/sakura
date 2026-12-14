@@ -1,66 +1,230 @@
 package id.rflihmmm.sakura.ui.theme
 
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val SakuraPrimary = Color(0xFFC83E6B)
-val SakuraOnPrimary = Color(0xFFFFFFFF)
-val SakuraPrimaryContainer = Color(0xFFFFD9E2)
-val SakuraOnPrimaryContainer = Color(0xFF3E001D)
+enum class SakuraThemeColor(
+    val key: String,
+    val primaryLight: Color,
+    val primaryContainerLight: Color,
+    val onPrimaryContainerLight: Color,
+    val secondaryLight: Color,
+    val secondaryContainerLight: Color,
+    val onSecondaryContainerLight: Color,
+    val surfaceLight: Color,
+    val surfaceLowLight: Color,
+    val surfaceContainerLight: Color,
+    val surfaceHighLight: Color,
+    val surfaceHighestLight: Color,
+    val onSurfaceLight: Color,
+    val onSurfaceVariantLight: Color,
+    val outlineVariantLight: Color,
+    val primaryDark: Color,
+    val primaryContainerDark: Color,
+    val onPrimaryContainerDark: Color,
+    val surfaceDark: Color,
+    val surfaceLowDark: Color,
+    val surfaceContainerDark: Color,
+    val surfaceHighDark: Color,
+    val surfaceHighestDark: Color,
+    val onSurfaceDark: Color,
+    val onSurfaceVariantDark: Color,
+    val outlineVariantDark: Color,
+) {
+    PINK(
+        key = "pink",
+        primaryLight = Color(0xFFC83E6B),
+        primaryContainerLight = Color(0xFFFFD9E2),
+        onPrimaryContainerLight = Color(0xFF3E001D),
+        secondaryLight = Color(0xFF7A535D),
+        secondaryContainerLight = Color(0xFFF6DCE2),
+        onSecondaryContainerLight = Color(0xFF2E151C),
+        surfaceLight = Color(0xFFFFF8F8),
+        surfaceLowLight = Color(0xFFFDF1F4),
+        surfaceContainerLight = Color(0xFFF8E8EC),
+        surfaceHighLight = Color(0xFFF2DCE2),
+        surfaceHighestLight = Color(0xFFEAD0D7),
+        onSurfaceLight = Color(0xFF22191C),
+        onSurfaceVariantLight = Color(0xFF524347),
+        outlineVariantLight = Color(0xFFD7C2C7),
+        primaryDark = Color(0xFFFFB1C7),
+        primaryContainerDark = Color(0xFF8E1C46),
+        onPrimaryContainerDark = Color(0xFFFFD9E2),
+        surfaceDark = Color(0xFF191114),
+        surfaceLowDark = Color(0xFF22191C),
+        surfaceContainerDark = Color(0xFF291E22),
+        surfaceHighDark = Color(0xFF34282C),
+        surfaceHighestDark = Color(0xFF3F3236),
+        onSurfaceDark = Color(0xFFF2DFE3),
+        onSurfaceVariantDark = Color(0xFFD4C1C6),
+        outlineVariantDark = Color(0xFF524347),
+    ),
+    GREEN(
+        key = "green",
+        primaryLight = Color(0xFF008752),
+        primaryContainerLight = Color(0xFFC7F2DA),
+        onPrimaryContainerLight = Color(0xFF002114),
+        secondaryLight = Color(0xFF4D6357),
+        secondaryContainerLight = Color(0xFFD0E8D8),
+        onSecondaryContainerLight = Color(0xFF0A1F16),
+        surfaceLight = Color(0xFFF5FBF7),
+        surfaceLowLight = Color(0xFFEFF7F2),
+        surfaceContainerLight = Color(0xFFE5F1EA),
+        surfaceHighLight = Color(0xFFDCEBE2),
+        surfaceHighestLight = Color(0xFFD2E4D9),
+        onSurfaceLight = Color(0xFF161D19),
+        onSurfaceVariantLight = Color(0xFF404943),
+        outlineVariantLight = Color(0xFFC0C9C2),
+        primaryDark = Color(0xFF7CE0AC),
+        primaryContainerDark = Color(0xFF005231),
+        onPrimaryContainerDark = Color(0xFFC7F2DA),
+        surfaceDark = Color(0xFF0F1512),
+        surfaceLowDark = Color(0xFF171D1A),
+        surfaceContainerDark = Color(0xFF1E2521),
+        surfaceHighDark = Color(0xFF28302B),
+        surfaceHighestDark = Color(0xFF333B36),
+        onSurfaceDark = Color(0xFFDEE5DF),
+        onSurfaceVariantDark = Color(0xFFBFC9C2),
+        outlineVariantDark = Color(0xFF404943),
+    ),
+    VIOLET(
+        key = "violet",
+        primaryLight = Color(0xFF7439DA),
+        primaryContainerLight = Color(0xFFEDE2FF),
+        onPrimaryContainerLight = Color(0xFF25005A),
+        secondaryLight = Color(0xFF635B70),
+        secondaryContainerLight = Color(0xFFE9DEF8),
+        onSecondaryContainerLight = Color(0xFF1F182B),
+        surfaceLight = Color(0xFFFAF7FF),
+        surfaceLowLight = Color(0xFFF4EFFC),
+        surfaceContainerLight = Color(0xFFECE5F7),
+        surfaceHighLight = Color(0xFFE4DAF2),
+        surfaceHighestLight = Color(0xFFDBD0EC),
+        onSurfaceLight = Color(0xFF1C1A22),
+        onSurfaceVariantLight = Color(0xFF494552),
+        outlineVariantLight = Color(0xFFCAC4D4),
+        primaryDark = Color(0xFFD3BBFF),
+        primaryContainerDark = Color(0xFF531AB5),
+        onPrimaryContainerDark = Color(0xFFEDE2FF),
+        surfaceDark = Color(0xFF14121A),
+        surfaceLowDark = Color(0xFF1C1922),
+        surfaceContainerDark = Color(0xFF23202A),
+        surfaceHighDark = Color(0xFF2E2A36),
+        surfaceHighestDark = Color(0xFF393542),
+        onSurfaceDark = Color(0xFFE6E0EE),
+        onSurfaceVariantDark = Color(0xFFC9C3D4),
+        outlineVariantDark = Color(0xFF494552),
+    ),
+    BLUE(
+        key = "blue",
+        primaryLight = Color(0xFF1A70E8),
+        primaryContainerLight = Color(0xFFD9ECFF),
+        onPrimaryContainerLight = Color(0xFF001C3B),
+        secondaryLight = Color(0xFF535F70),
+        secondaryContainerLight = Color(0xFFD7E3F7),
+        onSecondaryContainerLight = Color(0xFF101C2B),
+        surfaceLight = Color(0xFFF6F9FF),
+        surfaceLowLight = Color(0xFFEFF4FC),
+        surfaceContainerLight = Color(0xFFE5ECF8),
+        surfaceHighLight = Color(0xFFDCE4F2),
+        surfaceHighestLight = Color(0xFFD2DCEB),
+        onSurfaceLight = Color(0xFF171C24),
+        onSurfaceVariantLight = Color(0xFF424752),
+        outlineVariantLight = Color(0xFFC2C7D4),
+        primaryDark = Color(0xFFA8C8FF),
+        primaryContainerDark = Color(0xFF0A439E),
+        onPrimaryContainerDark = Color(0xFFD9ECFF),
+        surfaceDark = Color(0xFF10141B),
+        surfaceLowDark = Color(0xFF181C24),
+        surfaceContainerDark = Color(0xFF1F242D),
+        surfaceHighDark = Color(0xFF292E38),
+        surfaceHighestDark = Color(0xFF343A45),
+        onSurfaceDark = Color(0xFFE0E4EE),
+        onSurfaceVariantDark = Color(0xFFC2C7D4),
+        outlineVariantDark = Color(0xFF424752),
+    );
 
-val SakuraSecondary = Color(0xFF7A535D)
-val SakuraSecondaryContainer = Color(0xFFF6DCE2)
-val SakuraOnSecondaryContainer = Color(0xFF2E151C)
+    companion object {
+        fun fromKey(key: String?): SakuraThemeColor {
+            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: PINK
+        }
+    }
+}
 
-val SakuraTertiary = Color(0xFF256A4C)
-val SakuraTertiaryContainer = Color(0xFFC7F2DA)
-val SakuraOnTertiaryContainer = Color(0xFF002114)
-
-val SakuraSurface = Color(0xFFFFF8F8)
-val SakuraSurfaceContainerLow = Color(0xFFFDF1F4)
-val SakuraSurfaceContainer = Color(0xFFF8E8EC)
-val SakuraSurfaceContainerHigh = Color(0xFFF2DCE2)
-val SakuraOnSurface = Color(0xFF22191C)
-val SakuraOnSurfaceVariant = Color(0xFF524347)
-val SakuraOutline = Color(0xFF847377)
-val SakuraOutlineVariant = Color(0xFFD7C2C7)
-val SakuraError = Color(0xFFBA1A1A)
-
-private val SakuraLightColorScheme = lightColorScheme(
-    primary = SakuraPrimary,
-    onPrimary = SakuraOnPrimary,
-    primaryContainer = SakuraPrimaryContainer,
-    onPrimaryContainer = SakuraOnPrimaryContainer,
-    secondary = SakuraSecondary,
+private fun buildLightScheme(themeColor: SakuraThemeColor): ColorScheme = lightColorScheme(
+    primary = themeColor.primaryLight,
+    onPrimary = Color.White,
+    primaryContainer = themeColor.primaryContainerLight,
+    onPrimaryContainer = themeColor.onPrimaryContainerLight,
+    secondary = themeColor.secondaryLight,
     onSecondary = Color.White,
-    secondaryContainer = SakuraSecondaryContainer,
-    onSecondaryContainer = SakuraOnSecondaryContainer,
-    tertiary = SakuraTertiary,
+    secondaryContainer = themeColor.secondaryContainerLight,
+    onSecondaryContainer = themeColor.onSecondaryContainerLight,
+    tertiary = Color(0xFF256A4C),
     onTertiary = Color.White,
-    tertiaryContainer = SakuraTertiaryContainer,
-    onTertiaryContainer = SakuraOnTertiaryContainer,
-    background = SakuraSurface,
-    onBackground = SakuraOnSurface,
-    surface = SakuraSurface,
-    onSurface = SakuraOnSurface,
-    onSurfaceVariant = SakuraOnSurfaceVariant,
-    surfaceContainerLow = SakuraSurfaceContainerLow,
-    surfaceContainer = SakuraSurfaceContainer,
-    surfaceContainerHigh = SakuraSurfaceContainerHigh,
-    outline = SakuraOutline,
-    outlineVariant = SakuraOutlineVariant,
-    error = SakuraError,
+    tertiaryContainer = Color(0xFFC7F2DA),
+    onTertiaryContainer = Color(0xFF002114),
+    background = themeColor.surfaceLight,
+    onBackground = themeColor.onSurfaceLight,
+    surface = themeColor.surfaceLight,
+    onSurface = themeColor.onSurfaceLight,
+    onSurfaceVariant = themeColor.onSurfaceVariantLight,
+    surfaceContainerLow = themeColor.surfaceLowLight,
+    surfaceContainer = themeColor.surfaceContainerLight,
+    surfaceContainerHigh = themeColor.surfaceHighLight,
+    surfaceContainerHighest = themeColor.surfaceHighestLight,
+    outline = Color(0xFF847377),
+    outlineVariant = themeColor.outlineVariantLight,
+    error = Color(0xFFBA1A1A),
     onError = Color.White,
+)
+
+private fun buildDarkScheme(themeColor: SakuraThemeColor): ColorScheme = darkColorScheme(
+    primary = themeColor.primaryDark,
+    onPrimary = Color(0xFF1A0F14),
+    primaryContainer = themeColor.primaryContainerDark,
+    onPrimaryContainer = themeColor.onPrimaryContainerDark,
+    secondary = Color(0xFFD0C2C8),
+    onSecondary = Color(0xFF362A2F),
+    secondaryContainer = Color(0xFF4E4046),
+    onSecondaryContainer = Color(0xFFEDDDE3),
+    tertiary = Color(0xFF8CD7B2),
+    onTertiary = Color(0xFF003823),
+    tertiaryContainer = Color(0xFF055136),
+    onTertiaryContainer = Color(0xFFC7F2DA),
+    background = themeColor.surfaceDark,
+    onBackground = themeColor.onSurfaceDark,
+    surface = themeColor.surfaceDark,
+    onSurface = themeColor.onSurfaceDark,
+    onSurfaceVariant = themeColor.onSurfaceVariantDark,
+    surfaceContainerLow = themeColor.surfaceLowDark,
+    surfaceContainer = themeColor.surfaceContainerDark,
+    surfaceContainerHigh = themeColor.surfaceHighDark,
+    surfaceContainerHighest = themeColor.surfaceHighestDark,
+    outline = Color(0xFF9E8C91),
+    outlineVariant = themeColor.outlineVariantDark,
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
 )
 
 @Composable
 fun SakuraTheme(
+    themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
+    darkTheme: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val colorScheme = if (darkTheme) {
+        buildDarkScheme(themeColor)
+    } else {
+        buildLightScheme(themeColor)
+    }
+
     MaterialTheme(
-        colorScheme = SakuraLightColorScheme,
+        colorScheme = colorScheme,
         content = content,
     )
 }

@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">Sakura</string>
-    <string name="app_tagline">Saku + Rancangan</string>
 
     <!-- Bottom Navigation -->
     <string name="nav_home">Beranda</string>

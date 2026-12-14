@@ -37,24 +37,28 @@ import androidx.compose.ui.unit.sp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import dev.vicart.compose.material.symbols.SymbolIcon
-import org.jetbrains.compose.resources.StringResource
-import org.jetbrains.compose.resources.stringResource
-import sakura.shared.generated.resources.Res
-import sakura.shared.generated.resources.nav_analytics
-import sakura.shared.generated.resources.nav_budgets
-import sakura.shared.generated.resources.nav_history
-import sakura.shared.generated.resources.nav_home
-import sakura.shared.generated.resources.nav_pockets
+import id.rflihmmm.sakura.i18n.sakuraStrings
 
 enum class SakuraDestination(
-    val labelRes: StringResource,
     val symbol: SymbolIcon,
 ) {
-    HOME(Res.string.nav_home, MaterialSymbols.HOME),
-    HISTORY(Res.string.nav_history, MaterialSymbols.CALENDAR_MONTH),
-    BUDGETS(Res.string.nav_budgets, MaterialSymbols.SAVINGS),
-    ANALYTICS(Res.string.nav_analytics, MaterialSymbols.BAR_CHART),
-    POCKETS(Res.string.nav_pockets, MaterialSymbols.ACCOUNT_BALANCE_WALLET),
+    HOME(MaterialSymbols.HOME),
+    HISTORY(MaterialSymbols.CALENDAR_MONTH),
+    BUDGETS(MaterialSymbols.SAVINGS),
+    ANALYTICS(MaterialSymbols.BAR_CHART),
+    POCKETS(MaterialSymbols.ACCOUNT_BALANCE_WALLET);
+
+    @Composable
+    fun localizedLabel(): String {
+        val strings = sakuraStrings()
+        return when (this) {
+            HOME -> strings.navHome
+            HISTORY -> strings.navHistory
+            BUDGETS -> strings.navBudgets
+            ANALYTICS -> strings.navAnalytics
+            POCKETS -> strings.navPockets
+        }
+    }
 }
 
 @Composable
@@ -161,7 +165,7 @@ private fun SakuraNavItem(
         }
         Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = stringResource(destination.labelRes),
+            text = destination.localizedLabel(),
             fontSize = 11.sp,
             fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
             color = if (selected) {
