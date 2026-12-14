@@ -1,0 +1,6 @@
+-- Migration 2 -> 3:
+-- Add self-referencing parent_id to categories for sub-category support.
+
+ALTER TABLE categories ADD COLUMN parent_id INTEGER REFERENCES categories(id) ON DELETE CASCADE;
+
+CREATE INDEX idx_categories_parent ON categories(parent_id);

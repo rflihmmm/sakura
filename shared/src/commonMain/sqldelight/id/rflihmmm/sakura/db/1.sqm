@@ -1,0 +1,14 @@
+-- Migration 1 -> 2:
+-- 1. Add index on transactions(type, occurred_at DESC) for fast History filtering.
+-- 2. Add alert_threshold_pct column to budgets.
+-- 3. Add app_preferences singleton table for Settings.
+
+CREATE INDEX idx_transactions_type_date ON transactions(type, occurred_at DESC);
+
+ALTER TABLE budgets ADD COLUMN alert_threshold_pct INTEGER NOT NULL DEFAULT 85;
+
+CREATE TABLE app_preferences (
+    pref_key TEXT PRIMARY KEY NOT NULL,
+    pref_value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);

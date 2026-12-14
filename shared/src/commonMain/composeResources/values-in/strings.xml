@@ -1,0 +1,74 @@
+<resources>
+    <string name="app_name">Sakura</string>
+    <string name="app_tagline">Saku + Rancangan</string>
+
+    <!-- Bottom Navigation -->
+    <string name="nav_home">Beranda</string>
+    <string name="nav_history">Riwayat</string>
+    <string name="nav_budgets">Rancangan</string>
+    <string name="nav_analytics">Analitik</string>
+    <string name="nav_pockets">Saku</string>
+
+    <!-- Home -->
+    <string name="home_total_balance">Total Saku &amp; Rancangan</string>
+    <string name="home_quick_add">+ Catat Cepat</string>
+    <string name="home_transfer">Pindah Saku</string>
+    <string name="home_my_pockets">Saku Saya</string>
+    <string name="home_recent_transactions">Transaksi Terbaru</string>
+    <string name="action_see_all">Semua</string>
+    <string name="action_manage">Atur</string>
+    <string name="action_record">+ Catat</string>
+
+    <!-- History & Calendar -->
+    <string name="history_title">Riwayat</string>
+    <string name="history_calendar_title">Kalender Transaksi</string>
+    <string name="history_add_on_date">+ Tambah Tgl Ini</string>
+    <string name="filter_all">Semua</string>
+    <string name="filter_expense">Pengeluaran</string>
+    <string name="filter_income">Pemasukan</string>
+    <string name="filter_transfer">Pindah</string>
+
+    <!-- Budgets -->
+    <string name="budgets_title">Rancangan</string>
+    <string name="budgets_spent_this_month">Total Terpakai Bulan Ini</string>
+    <string name="budgets_by_category">Anggaran per Kategori</string>
+    <string name="budgets_status_safe">Aman</string>
+    <string name="budgets_status_reached">Tercapai</string>
+
+    <!-- Analytics -->
+    <string name="analytics_title">Analitik</string>
+    <string name="analytics_weekly">Mingguan</string>
+    <string name="analytics_monthly">Bulanan</string>
+    <string name="analytics_yearly">Tahunan</string>
+    <string name="analytics_top_categories">Kategori Terbesar</string>
+
+    <!-- Pockets -->
+    <string name="pockets_title">Saku</string>
+    <string name="pockets_new">+ Saku Baru</string>
+    <string name="pockets_transfer_between">Pindah Antar Saku</string>
+    <string name="pockets_allocate">Atur Alokasi</string>
+
+    <!-- Record Sheet -->
+    <string name="sheet_record_title">Catat ke Saku</string>
+    <string name="sheet_amount">Nominal</string>
+    <string name="sheet_category">Pilih Kategori</string>
+    <string name="sheet_subcategory">Sub-kategori</string>
+    <string name="sheet_pocket">Dari Saku</string>
+    <string name="sheet_date">Tanggal</string>
+    <string name="sheet_note">Catatan (opsional)</string>
+    <string name="sheet_save">Simpan Transaksi</string>
+
+    <!-- Settings & Menu -->
+    <string name="menu_title">Menu Sakura</string>
+    <string name="menu_settings">Pengaturan</string>
+    <string name="menu_custom_categories">Kategori Kustom</string>
+    <string name="menu_daily_reminder">Pengingat Harian</string>
+    <string name="menu_export_backup">Ekspor &amp; Cadangkan</string>
+    <string name="menu_about">Tentang Sakura</string>
+    <string name="settings_appearance">Tampilan &amp; Tema</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="settings_dark_mode">Mode Gelap</string>
+    <string name="settings_currency">Mata Uang Utama</string>
+    <string name="settings_cycle_start">Mulai Siklus Bulanan</string>
+    <string name="settings_biometric">Kunci Biometrik / PIN</string>
+</resources>

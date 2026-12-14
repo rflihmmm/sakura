@@ -1,0 +1,212 @@
+-- SakuraDatabase.sq (Schema Version 2)
+
+CREATE TABLE pockets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    balance INTEGER NOT NULL DEFAULT 0,
+    target_amount INTEGER,
+    color_token TEXT NOT NULL DEFAULT 'primary',
+    icon_key TEXT NOT NULL DEFAULT 'wallet',
+    is_primary INTEGER NOT NULL DEFAULT 0,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE categories (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME')),
+    icon_key TEXT NOT NULL,
+    color_token TEXT NOT NULL DEFAULT 'primary',
+    is_default INTEGER NOT NULL DEFAULT 0,
+    is_archived INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    parent_id INTEGER REFERENCES categories(id) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_categories_parent ON categories(parent_id);
+
+CREATE TABLE transactions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    type TEXT NOT NULL CHECK (type IN ('EXPENSE', 'INCOME', 'TRANSFER')),
+    amount INTEGER NOT NULL CHECK (amount > 0),
+    pocket_id INTEGER NOT NULL REFERENCES pockets(id) ON DELETE RESTRICT,
+    to_pocket_id INTEGER REFERENCES pockets(id) ON DELETE RESTRICT,
+    category_id INTEGER REFERENCES categories(id) ON DELETE SET NULL,
+    occurred_at INTEGER NOT NULL,
+    note TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+CREATE INDEX idx_transactions_occurred_at ON transactions(occurred_at DESC);
+CREATE INDEX idx_transactions_pocket_date ON transactions(pocket_id, occurred_at DESC);
+CREATE INDEX idx_transactions_category_date ON transactions(category_id, occurred_at DESC);
+CREATE INDEX idx_transactions_type_date ON transactions(type, occurred_at DESC);
+
+CREATE TABLE budgets (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category_id INTEGER NOT NULL REFERENCES categories(id) ON DELETE CASCADE,
+    month_key TEXT NOT NULL,
+    limit_amount INTEGER NOT NULL CHECK (limit_amount >= 0),
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL,
+    alert_threshold_pct INTEGER NOT NULL DEFAULT 85,
+    UNIQUE (category_id, month_key)
+);
+
+CREATE INDEX idx_budgets_month ON budgets(month_key);
+
+CREATE TABLE app_preferences (
+    pref_key TEXT PRIMARY KEY NOT NULL,
+    pref_value TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+
+-- Pocket queries
+selectActivePockets:
+SELECT * FROM pockets
+WHERE is_archived = 0
+ORDER BY sort_order ASC, id ASC;
+
+selectPocketById:
+SELECT * FROM pockets WHERE id = ?;
+
+insertPocket:
+INSERT INTO pockets(name, description, balance, target_amount, color_token, icon_key, is_primary, sort_order, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+updatePocketBalance:
+UPDATE pockets
+SET balance = balance + ?, updated_at = ?
+WHERE id = ?;
+
+countPockets:
+SELECT COUNT(*) FROM pockets;
+
+-- Category queries
+selectActiveCategoriesByType:
+SELECT * FROM categories
+WHERE is_archived = 0 AND type = ?
+ORDER BY COALESCE(parent_id, id) ASC, parent_id IS NOT NULL ASC, sort_order ASC, id ASC;
+
+selectParentCategoriesByType:
+SELECT * FROM categories
+WHERE is_archived = 0 AND type = ? AND parent_id IS NULL
+ORDER BY sort_order ASC, id ASC;
+
+selectSubCategories:
+SELECT * FROM categories
+WHERE is_archived = 0 AND parent_id = ?
+ORDER BY sort_order ASC, id ASC;
+
+selectAllActiveCategories:
+SELECT * FROM categories
+WHERE is_archived = 0
+ORDER BY type ASC, COALESCE(parent_id, id) ASC, parent_id IS NOT NULL ASC, sort_order ASC, id ASC;
+
+insertCategory:
+INSERT INTO categories(name, type, icon_key, color_token, is_default, sort_order, created_at, parent_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertCategoryId:
+SELECT last_insert_rowid();
+
+countCategories:
+SELECT COUNT(*) FROM categories;
+
+-- Transaction queries
+selectTransactionsInRange:
+SELECT
+    t.*,
+    c.name AS category_name,
+    c.icon_key AS category_icon,
+    p.name AS pocket_name,
+    tp.name AS to_pocket_name
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+INNER JOIN pockets p ON p.id = t.pocket_id
+LEFT JOIN pockets tp ON tp.id = t.to_pocket_id
+WHERE t.occurred_at >= ? AND t.occurred_at < ?
+ORDER BY t.occurred_at DESC, t.id DESC;
+
+selectRecentTransactions:
+SELECT
+    t.*,
+    c.name AS category_name,
+    c.icon_key AS category_icon,
+    p.name AS pocket_name,
+    tp.name AS to_pocket_name
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+INNER JOIN pockets p ON p.id = t.pocket_id
+LEFT JOIN pockets tp ON tp.id = t.to_pocket_id
+ORDER BY t.occurred_at DESC, t.id DESC
+LIMIT ?;
+
+insertTransaction:
+INSERT INTO transactions(type, amount, pocket_id, to_pocket_id, category_id, occurred_at, note, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+sumAmountByTypeInRange:
+SELECT COALESCE(SUM(amount), 0) AS total
+FROM transactions
+WHERE type = ? AND occurred_at >= ? AND occurred_at < ?;
+
+sumExpenseByCategoryInRange:
+SELECT
+    parent.id AS category_id,
+    parent.name AS category_name,
+    parent.color_token AS color_token,
+    COALESCE(SUM(t.amount), 0) AS total_spent
+FROM categories parent
+LEFT JOIN categories c
+    ON (c.id = parent.id OR c.parent_id = parent.id) AND c.is_archived = 0
+LEFT JOIN transactions t
+    ON t.category_id = c.id
+    AND t.type = 'EXPENSE'
+    AND t.occurred_at >= ?
+    AND t.occurred_at < ?
+WHERE parent.type = 'EXPENSE' AND parent.parent_id IS NULL AND parent.is_archived = 0
+GROUP BY parent.id
+ORDER BY total_spent DESC;
+
+-- Budget queries
+selectBudgetsForMonth:
+SELECT
+    b.*,
+    c.name AS category_name,
+    c.icon_key AS category_icon,
+    c.color_token AS color_token
+FROM budgets b
+INNER JOIN categories c ON c.id = b.category_id
+WHERE b.month_key = ?
+ORDER BY c.sort_order ASC, b.id ASC;
+
+insertBudgetOrIgnore:
+INSERT OR IGNORE INTO budgets(category_id, month_key, limit_amount, alert_threshold_pct, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+updateBudget:
+UPDATE budgets
+SET limit_amount = ?, alert_threshold_pct = ?, updated_at = ?
+WHERE category_id = ? AND month_key = ?;
+
+-- Preferences queries (key-value)
+selectPreference:
+SELECT pref_value FROM app_preferences WHERE pref_key = ?;
+
+selectAllPreferences:
+SELECT * FROM app_preferences ORDER BY pref_key ASC;
+
+upsertPreference:
+INSERT OR REPLACE INTO app_preferences(pref_key, pref_value, updated_at)
+VALUES (?, ?, ?);
+
+insertPreferenceIfAbsent:
+INSERT OR IGNORE INTO app_preferences(pref_key, pref_value, updated_at)
+VALUES (?, ?, ?);
