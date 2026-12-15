@@ -70,6 +70,36 @@ data class SakuraStrings(
     val settingsAboutDescription: String,
     val categoriesPlaceholderTitle: String,
     val categoriesPlaceholderBody: String,
+    val categoriesTitle: String,
+    val categoriesAddButton: String,
+    val categoriesTypeExpense: String,
+    val categoriesTypeIncome: String,
+    val categoriesSubCount: (Int) -> String,
+    val categoriesAddSubShort: String,
+    val categoriesAddSubLong: String,
+    val categoriesEdit: String,
+    val categoriesSubHint: String,
+    val categoriesBudgetHint: (String) -> String,
+    val categoriesShowArchived: String,
+    val categoriesArchivedSection: String,
+    val categoriesRestore: String,
+    val categoriesArchive: String,
+    val categoriesNewTitle: String,
+    val categoriesEditTitle: String,
+    val categoriesNewSubTitle: (String) -> String,
+    val categoriesEditSubTitle: String,
+    val categoriesNameLabel: String,
+    val categoriesNamePlaceholder: String,
+    val categoriesColorLabel: String,
+    val categoriesIconLabel: String,
+    val categoriesArchiveConfirmTitle: String,
+    val categoriesArchiveParentConfirmBody: (String, Int) -> String,
+    val categoriesArchiveSubConfirmBody: (String) -> String,
+    val categoriesErrorEmptyName: String,
+    val categoriesErrorDuplicateName: String,
+    val categoriesErrorLastActiveParent: String,
+    val categoriesEmptyState: String,
+    val categoriesParentPrefix: (String) -> String,
 )
 
 private val EnglishStrings = SakuraStrings(
@@ -120,6 +150,50 @@ private val EnglishStrings = SakuraStrings(
     settingsAboutDescription = "Sakura v1.0.0 — Personal finance manager built with Kotlin Multiplatform & Material 3 Expressive.",
     categoriesPlaceholderTitle = "Categories & Sub-Categories",
     categoriesPlaceholderBody = "Full category and sub-category management will be implemented here.",
+    categoriesTitle = "Categories",
+    categoriesAddButton = "+ Category",
+    categoriesTypeExpense = "Expense",
+    categoriesTypeIncome = "Income",
+    categoriesSubCount = { count ->
+        when (count) {
+            0 -> "No sub-categories"
+            1 -> "1 sub-category"
+            else -> "$count sub-categories"
+        }
+    },
+    categoriesAddSubShort = "+ Sub",
+    categoriesAddSubLong = "+ Sub-category",
+    categoriesEdit = "Edit",
+    categoriesSubHint = "Tap a sub-category to edit or archive",
+    categoriesBudgetHint = { name -> "Sub-categories roll up into $name budget" },
+    categoriesShowArchived = "Show archived",
+    categoriesArchivedSection = "Archived",
+    categoriesRestore = "Restore",
+    categoriesArchive = "Archive",
+    categoriesNewTitle = "New Category",
+    categoriesEditTitle = "Edit Category",
+    categoriesNewSubTitle = { parent -> "New Sub-category in $parent" },
+    categoriesEditSubTitle = "Edit Sub-category",
+    categoriesNameLabel = "Category Name",
+    categoriesNamePlaceholder = "e.g. Dining Out",
+    categoriesColorLabel = "Color Accent",
+    categoriesIconLabel = "Icon",
+    categoriesArchiveConfirmTitle = "Archive Category?",
+    categoriesArchiveParentConfirmBody = { name, subCount ->
+        if (subCount > 0) {
+            "Archiving \"$name\" will also archive its $subCount sub-categories. Past transactions remain intact."
+        } else {
+            "Archiving \"$name\" hides it from new transactions. Past transactions remain intact."
+        }
+    },
+    categoriesArchiveSubConfirmBody = { name ->
+        "Archiving \"$name\" hides it from new transactions. Past transactions remain intact."
+    },
+    categoriesErrorEmptyName = "Category name cannot be empty.",
+    categoriesErrorDuplicateName = "A category with this name already exists here.",
+    categoriesErrorLastActiveParent = "Keep at least one active category for this type.",
+    categoriesEmptyState = "No categories yet",
+    categoriesParentPrefix = { parent -> "in $parent" },
 )
 
 private val IndonesianStrings = SakuraStrings(
@@ -170,6 +244,46 @@ private val IndonesianStrings = SakuraStrings(
     settingsAboutDescription = "Sakura v1.0.0 — Pengelola keuangan pribadi dengan Kotlin Multiplatform & Material 3 Expressive.",
     categoriesPlaceholderTitle = "Kategori & Sub-Kategori",
     categoriesPlaceholderBody = "Halaman pengelolaan kategori dan sub-kategori akan diimplementasikan di sini.",
+    categoriesTitle = "Kategori",
+    categoriesAddButton = "+ Kategori",
+    categoriesTypeExpense = "Pengeluaran",
+    categoriesTypeIncome = "Pemasukan",
+    categoriesSubCount = { count ->
+        if (count == 0) "Belum ada sub-kategori" else "$count sub-kategori"
+    },
+    categoriesAddSubShort = "+ Sub",
+    categoriesAddSubLong = "+ Sub-kategori",
+    categoriesEdit = "Ubah",
+    categoriesSubHint = "Ketuk sub-kategori untuk ubah atau arsipkan",
+    categoriesBudgetHint = { name -> "Total sub-kategori otomatis masuk anggaran $name" },
+    categoriesShowArchived = "Tampilkan arsip",
+    categoriesArchivedSection = "Diarsipkan",
+    categoriesRestore = "Pulihkan",
+    categoriesArchive = "Arsipkan",
+    categoriesNewTitle = "Kategori Baru",
+    categoriesEditTitle = "Ubah Kategori",
+    categoriesNewSubTitle = { parent -> "Sub-kategori Baru di $parent" },
+    categoriesEditSubTitle = "Ubah Sub-kategori",
+    categoriesNameLabel = "Nama Kategori",
+    categoriesNamePlaceholder = "cth. Makan di Luar",
+    categoriesColorLabel = "Warna Aksen",
+    categoriesIconLabel = "Ikon",
+    categoriesArchiveConfirmTitle = "Arsipkan Kategori?",
+    categoriesArchiveParentConfirmBody = { name, subCount ->
+        if (subCount > 0) {
+            "Mengarsipkan \"$name\" juga akan mengarsipkan $subCount sub-kategorinya. Transaksi lama tetap aman."
+        } else {
+            "Mengarsipkan \"$name\" menyembunyikannya dari transaksi baru. Transaksi lama tetap aman."
+        }
+    },
+    categoriesArchiveSubConfirmBody = { name ->
+        "Mengarsipkan \"$name\" menyembunyikannya dari transaksi baru. Transaksi lama tetap aman."
+    },
+    categoriesErrorEmptyName = "Nama kategori tidak boleh kosong.",
+    categoriesErrorDuplicateName = "Nama kategori sudah ada di daftar ini.",
+    categoriesErrorLastActiveParent = "Minimal harus ada 1 kategori aktif untuk tipe ini.",
+    categoriesEmptyState = "Belum ada kategori",
+    categoriesParentPrefix = { parent -> "di $parent" },
 )
 
 @Composable

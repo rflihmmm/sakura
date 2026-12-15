@@ -109,9 +109,36 @@ SELECT * FROM categories
 WHERE is_archived = 0
 ORDER BY type ASC, COALESCE(parent_id, id) ASC, parent_id IS NOT NULL ASC, sort_order ASC, id ASC;
 
+selectAllCategories:
+SELECT * FROM categories
+ORDER BY type ASC, COALESCE(parent_id, id) ASC, parent_id IS NOT NULL ASC, sort_order ASC, id ASC;
+
+selectCategoryById:
+SELECT * FROM categories
+WHERE id = ?;
+
+countActiveParentCategoriesByType:
+SELECT COUNT(*) FROM categories
+WHERE type = ? AND parent_id IS NULL AND is_archived = 0;
+
 insertCategory:
 INSERT INTO categories(name, type, icon_key, color_token, is_default, sort_order, created_at, parent_id)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?);
+
+updateCategory:
+UPDATE categories
+SET name = ?, icon_key = ?, color_token = ?
+WHERE id = ?;
+
+setCategoryArchived:
+UPDATE categories
+SET is_archived = ?
+WHERE id = ?;
+
+archiveSubCategoriesByParent:
+UPDATE categories
+SET is_archived = 1
+WHERE parent_id = ?;
 
 lastInsertCategoryId:
 SELECT last_insert_rowid();

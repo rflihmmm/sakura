@@ -26,6 +26,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
+import id.rflihmmm.sakura.data.CategoryRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
@@ -35,7 +36,7 @@ import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
 import id.rflihmmm.sakura.ui.navigation.SakuraDestination
-import id.rflihmmm.sakura.ui.settings.CategoriesPlaceholderScreen
+import id.rflihmmm.sakura.ui.settings.CategoriesScreen
 import id.rflihmmm.sakura.ui.settings.SettingsScreen
 import id.rflihmmm.sakura.ui.theme.SakuraTheme
 
@@ -58,7 +59,11 @@ fun App(
     val preferencesRepository = remember(database) {
         PreferencesRepository(database)
     }
+    val categoryRepository = remember(database) {
+        CategoryRepository(database)
+    }
     val preferences by preferencesRepository.state.collectAsState()
+    val categories by categoryRepository.categories.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
 
     CompositionLocalProvider(LocalAppLanguage provides preferences.language) {
@@ -102,8 +107,13 @@ fun App(
                     }
 
                     AppSubRoute.CATEGORIES -> {
-                        CategoriesPlaceholderScreen(
+                        CategoriesScreen(
+                            categories = categories,
                             onBackClick = { subRoute = AppSubRoute.SETTINGS },
+                            onCreateCategory = categoryRepository::createCategory,
+                            onUpdateCategory = categoryRepository::updateCategory,
+                            onArchiveCategory = categoryRepository::archiveCategory,
+                            onRestoreCategory = categoryRepository::restoreCategory,
                         )
                     }
 
