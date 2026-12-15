@@ -41,8 +41,10 @@ import id.rflihmmm.sakura.data.PocketItem
 import id.rflihmmm.sakura.data.PocketWalletType
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
+import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.computePocketSummary
 import id.rflihmmm.sakura.i18n.sakuraStrings
+import id.rflihmmm.sakura.ui.components.TransactionRowCard
 import id.rflihmmm.sakura.ui.components.resolveCategoryColors
 
 data class HomePocketPreview(
@@ -67,6 +69,7 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     userName: String = "Rafli",
     pocketItems: List<PocketItem> = emptyList(),
+    recentTransactions: List<TransactionItem> = emptyList(),
     primaryCurrency: SakuraCurrency = SakuraCurrency.IDR,
     totalBalance: String = "Rp 14.850.000",
     remainingPlan: String = "Rp 1.420.000",
@@ -75,6 +78,7 @@ fun HomeScreen(
     onMovePocketClick: () -> Unit = {},
     onManagePocketsClick: () -> Unit = {},
     onSeeAllTransactionsClick: () -> Unit = {},
+    onTransactionClick: (TransactionItem) -> Unit = {},
 ) {
     val strings = sakuraStrings()
     val activePocketItems = remember(pocketItems) { pocketItems.filter { !it.isArchived } }
@@ -212,11 +216,40 @@ fun HomeScreen(
             )
         }
 
-        items(transactions) { tx ->
-            TransactionPreviewRow(
-                transaction = tx,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
+        if (recentTransactions.isNotEmpty()) {
+            items(recentTransactions.take(5), key = { "home_tx_${it.id}" }) { tx ->
+                TransactionRowCard(
+                    transaction = tx,
+                    primaryCurrency = primaryCurrency,
+                    strings = strings,
+                    onClick = { onTransactionClick(tx) },
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+        } else if (pocketItems.isEmpty()) {
+            items(transactions) { tx ->
+                TransactionPreviewRow(
+                    transaction = tx,
+                    modifier = Modifier.padding(horizontal = 24.dp),
+                )
+            }
+        } else {
+            item {
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp),
+                ) {
+                    Text(
+                        text = strings.activityNoTxInMonth,
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                    )
+                }
+            }
         }
     }
 }

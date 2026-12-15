@@ -179,7 +179,10 @@ SELECT
     t.*,
     c.name AS category_name,
     c.icon_key AS category_icon,
+    c.color_token AS category_color,
     p.name AS pocket_name,
+    p.currency_code AS pocket_currency,
+    p.wallet_type AS pocket_wallet_type,
     tp.name AS to_pocket_name
 FROM transactions t
 LEFT JOIN categories c ON c.id = t.category_id
@@ -193,7 +196,10 @@ SELECT
     t.*,
     c.name AS category_name,
     c.icon_key AS category_icon,
+    c.color_token AS category_color,
     p.name AS pocket_name,
+    p.currency_code AS pocket_currency,
+    p.wallet_type AS pocket_wallet_type,
     tp.name AS to_pocket_name
 FROM transactions t
 LEFT JOIN categories c ON c.id = t.category_id
@@ -202,9 +208,23 @@ LEFT JOIN pockets tp ON tp.id = t.to_pocket_id
 ORDER BY t.occurred_at DESC, t.id DESC
 LIMIT ?;
 
+selectTransactionById:
+SELECT * FROM transactions WHERE id = ?;
+
 insertTransaction:
 INSERT INTO transactions(type, amount, pocket_id, to_pocket_id, category_id, occurred_at, note, created_at, updated_at)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+lastInsertTransactionId:
+SELECT last_insert_rowid();
+
+updateTransaction:
+UPDATE transactions
+SET type = ?, amount = ?, pocket_id = ?, to_pocket_id = ?, category_id = ?, occurred_at = ?, note = ?, updated_at = ?
+WHERE id = ?;
+
+deleteTransactionById:
+DELETE FROM transactions WHERE id = ?;
 
 sumAmountByTypeInRange:
 SELECT COALESCE(SUM(amount), 0) AS total

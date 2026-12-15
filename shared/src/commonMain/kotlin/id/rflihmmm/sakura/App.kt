@@ -29,12 +29,18 @@ import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.CategoryRepository
 import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
+import id.rflihmmm.sakura.data.SakuraDateTime
+import id.rflihmmm.sakura.data.SimpleDate
+import id.rflihmmm.sakura.data.TransactionItem
+import id.rflihmmm.sakura.data.TransactionRepository
 import id.rflihmmm.sakura.data.createFrankfurterExchangeRateClient
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.platform.AppIconController
+import id.rflihmmm.sakura.ui.activity.ActivityScreen
+import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
 import id.rflihmmm.sakura.ui.navigation.SakuraDestination
@@ -48,6 +54,11 @@ private enum class AppSubRoute {
     SETTINGS,
     CATEGORIES,
 }
+
+private data class TxSheetRequest(
+    val initialDate: SimpleDate,
+    val editing: TransactionItem? = null,
+)
 
 @Composable
 @Preview
@@ -68,12 +79,17 @@ fun App(
     val pocketRepository = remember(database) {
         PocketRepository(database)
     }
+    val transactionRepository = remember(database, pocketRepository) {
+        TransactionRepository(database, onPocketsMutated = pocketRepository::reload)
+    }
     val exchangeRateClient = remember {
         createFrankfurterExchangeRateClient()
     }
     val preferences by preferencesRepository.state.collectAsState()
     val categories by categoryRepository.categories.collectAsState()
     val pockets by pocketRepository.pockets.collectAsState()
+    val recentTransactions by transactionRepository.recentTransactions.collectAsState()
+    val txMutationTick by transactionRepository.mutationTick.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
 
     CompositionLocalProvider(LocalAppLanguage provides preferences.language) {
@@ -90,6 +106,8 @@ fun App(
             var selectedDestination by remember { mutableStateOf(SakuraDestination.HOME) }
             var subRoute by remember { mutableStateOf(AppSubRoute.NONE) }
             var showCreatePocketSheet by remember { mutableStateOf(false) }
+            var activitySelectedDate by remember { mutableStateOf(SakuraDateTime.today()) }
+            var txSheetRequest by remember { mutableStateOf<TxSheetRequest?>(null) }
 
             Box(
                 modifier = Modifier
@@ -139,12 +157,19 @@ fun App(
                             },
                             floatingActionButton = {
                                 if (selectedDestination == SakuraDestination.HOME ||
+                                    selectedDestination == SakuraDestination.HISTORY ||
                                     selectedDestination == SakuraDestination.POCKETS
                                 ) {
                                     ExtendedFloatingActionButton(
                                         onClick = {
-                                            if (selectedDestination == SakuraDestination.POCKETS) {
-                                                showCreatePocketSheet = true
+                                            when (selectedDestination) {
+                                                SakuraDestination.POCKETS -> showCreatePocketSheet = true
+                                                SakuraDestination.HISTORY -> {
+                                                    txSheetRequest = TxSheetRequest(initialDate = activitySelectedDate)
+                                                }
+                                                else -> {
+                                                    txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
+                                                }
                                             }
                                         },
                                         shape = CircleShape,
@@ -178,11 +203,38 @@ fun App(
                                         modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                                         userName = preferences.userName,
                                         pocketItems = pockets,
+                                        recentTransactions = recentTransactions,
                                         primaryCurrency = preferences.currency,
                                         onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
+                                        onQuickAddClick = {
+                                            txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
+                                        },
                                         onMovePocketClick = { selectedDestination = SakuraDestination.POCKETS },
                                         onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
                                         onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
+                                        onTransactionClick = { tx ->
+                                            txSheetRequest = TxSheetRequest(
+                                                initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
+                                                editing = tx,
+                                            )
+                                        },
+                                    )
+                                }
+
+                                SakuraDestination.HISTORY -> {
+                                    ActivityScreen(
+                                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                        selectedDate = activitySelectedDate,
+                                        onSelectedDateChange = { activitySelectedDate = it },
+                                        transactionsForMonth = transactionRepository::transactionsForMonth,
+                                        mutationTick = txMutationTick,
+                                        primaryCurrency = preferences.currency,
+                                        onTransactionClick = { tx ->
+                                            txSheetRequest = TxSheetRequest(
+                                                initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
+                                                editing = tx,
+                                            )
+                                        },
                                     )
                                 }
 
@@ -218,6 +270,46 @@ fun App(
                                     }
                                 }
                             }
+                        }
+
+                        val activeTxSheet = txSheetRequest
+                        if (activeTxSheet != null) {
+                            RecordTransactionSheet(
+                                categories = categories,
+                                pockets = pockets,
+                                primaryCurrency = preferences.currency,
+                                exchangeRateClient = exchangeRateClient,
+                                initialDate = activeTxSheet.initialDate,
+                                editingTransaction = activeTxSheet.editing,
+                                onDismiss = { txSheetRequest = null },
+                                onSave = { editingId, type, amount, pocketId, toPocketId, categoryId, occurredAt, note, convertedTargetAmount ->
+                                    if (editingId == null) {
+                                        transactionRepository.recordTransaction(
+                                            type = type,
+                                            amount = amount,
+                                            pocketId = pocketId,
+                                            toPocketId = toPocketId,
+                                            categoryId = categoryId,
+                                            occurredAt = occurredAt,
+                                            note = note,
+                                            convertedTargetAmount = convertedTargetAmount,
+                                        )
+                                    } else {
+                                        transactionRepository.updateTransaction(
+                                            id = editingId,
+                                            type = type,
+                                            amount = amount,
+                                            pocketId = pocketId,
+                                            toPocketId = toPocketId,
+                                            categoryId = categoryId,
+                                            occurredAt = occurredAt,
+                                            note = note,
+                                            convertedTargetAmount = convertedTargetAmount,
+                                        )
+                                    }
+                                },
+                                onDelete = transactionRepository::deleteTransaction,
+                            )
                         }
                     }
                 }

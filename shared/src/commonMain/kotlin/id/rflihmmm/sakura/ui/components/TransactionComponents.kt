@@ -1,0 +1,862 @@
+package id.rflihmmm.sakura.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.rememberTimePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.vicart.compose.material.symbols.MaterialSymbol
+import dev.vicart.compose.material.symbols.MaterialSymbols
+import id.rflihmmm.sakura.data.CategoryColorToken
+import id.rflihmmm.sakura.data.CategoryItem
+import id.rflihmmm.sakura.data.CategoryType
+import id.rflihmmm.sakura.data.ExchangeRateClient
+import id.rflihmmm.sakura.data.ExchangeRateQuote
+import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.data.SakuraCurrency
+import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
+import id.rflihmmm.sakura.data.SakuraDateTime
+import id.rflihmmm.sakura.data.SimpleDate
+import id.rflihmmm.sakura.data.TransactionItem
+import id.rflihmmm.sakura.data.TransactionMutationResult
+import id.rflihmmm.sakura.data.TransactionType
+import id.rflihmmm.sakura.data.TransactionValidationError
+import id.rflihmmm.sakura.data.buildCategoryGroups
+import id.rflihmmm.sakura.data.convertCurrencyAmount
+import id.rflihmmm.sakura.i18n.SakuraStrings
+import id.rflihmmm.sakura.i18n.sakuraStrings
+
+@Composable
+fun TransactionRowCard(
+    transaction: TransactionItem,
+    primaryCurrency: SakuraCurrency,
+    strings: SakuraStrings,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier,
+) {
+    val currencyCode = transaction.effectiveCurrencyCode(primaryCurrency)
+    val formattedRaw = SakuraCurrencyFormatter.format(transaction.amount, currencyCode)
+    val (amountText, amountColor) = when (transaction.type) {
+        TransactionType.EXPENSE -> "-$formattedRaw" to MaterialTheme.colorScheme.error
+        TransactionType.INCOME -> "+$formattedRaw" to MaterialTheme.colorScheme.tertiary
+        TransactionType.TRANSFER -> formattedRaw to MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
+    val (hour, minute) = remember(transaction.occurredAt) {
+        SakuraDateTime.epochMillisToHourMinute(transaction.occurredAt)
+    }
+    val timeStr = "${hour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')}"
+
+    val titleText = when {
+        transaction.note.isNotBlank() -> transaction.note
+        transaction.type == TransactionType.TRANSFER -> {
+            val dest = transaction.toPocketName ?: ""
+            "${transaction.pocketName} -> $dest"
+        }
+        else -> transaction.categoryName ?: strings.txTransferLabel
+    }
+
+    val subtitleText = when (transaction.type) {
+        TransactionType.TRANSFER -> "${strings.txTransferLabel} • $timeStr"
+        else -> {
+            val cat = transaction.categoryName ?: ""
+            if (cat.isNotBlank()) "$cat • $timeStr" else "${transaction.pocketName} • $timeStr"
+        }
+    }
+
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(20.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier
+                        .clip(RoundedCornerShape(20.dp))
+                        .clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            ),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (transaction.type == TransactionType.TRANSFER) {
+                Surface(
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    shape = RoundedCornerShape(14.dp),
+                    modifier = Modifier.size(40.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        MaterialSymbol.Filled.Rounded(
+                            icon = MaterialSymbols.SWAP_HORIZ,
+                            size = 20.dp,
+                            tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                        )
+                    }
+                }
+            } else {
+                CategoryIconBadge(
+                    iconKey = transaction.categoryIcon ?: "category",
+                    colorToken = transaction.categoryColorToken,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(12.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = titleText,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitleText,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+
+            Spacer(modifier = Modifier.width(8.dp))
+
+            Text(
+                text = amountText,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
+                color = amountColor,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun RecordTransactionSheet(
+    categories: List<CategoryItem>,
+    pockets: List<PocketItem>,
+    primaryCurrency: SakuraCurrency,
+    exchangeRateClient: ExchangeRateClient,
+    initialDate: SimpleDate,
+    editingTransaction: TransactionItem? = null,
+    onDismiss: () -> Unit,
+    onSave: (
+        editingId: Long?,
+        type: TransactionType,
+        amount: Long,
+        pocketId: Long,
+        toPocketId: Long?,
+        categoryId: Long?,
+        occurredAt: Long,
+        note: String,
+        convertedTargetAmount: Long,
+    ) -> TransactionMutationResult,
+    onDelete: ((id: Long) -> TransactionMutationResult)? = null,
+) {
+    val strings = sakuraStrings()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val activePockets = remember(pockets) { pockets.filter { !it.isArchived } }
+    if (activePockets.isEmpty()) return
+
+    var selectedType by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.type ?: TransactionType.EXPENSE)
+    }
+    var amountInput by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.amount?.toString().orEmpty())
+    }
+    var selectedDate by remember(editingTransaction, initialDate) {
+        mutableStateOf(
+            editingTransaction?.let { SakuraDateTime.epochMillisToLocalDate(it.occurredAt) } ?: initialDate,
+        )
+    }
+    val initialTime = remember(editingTransaction) {
+        val millis = editingTransaction?.occurredAt ?: SakuraDateTime.currentTimeMillis()
+        SakuraDateTime.epochMillisToHourMinute(millis)
+    }
+    var selectedHour by remember(editingTransaction) { mutableStateOf(initialTime.first) }
+    var selectedMinute by remember(editingTransaction) { mutableStateOf(initialTime.second) }
+    var noteInput by remember(editingTransaction) {
+        mutableStateOf(editingTransaction?.note.orEmpty())
+    }
+    var fromPocket by remember(editingTransaction, activePockets) {
+        mutableStateOf(
+            editingTransaction?.let { tx -> activePockets.firstOrNull { it.id == tx.pocketId } }
+                ?: activePockets.first(),
+        )
+    }
+    var toPocket by remember(editingTransaction, activePockets) {
+        mutableStateOf(
+            editingTransaction?.toPocketId?.let { destId -> activePockets.firstOrNull { it.id == destId } }
+                ?: activePockets.getOrElse(1) { activePockets.first() },
+        )
+    }
+
+    val categoryType = if (selectedType == TransactionType.INCOME) CategoryType.INCOME else CategoryType.EXPENSE
+    val categoryGroups = remember(categories, categoryType) {
+        buildCategoryGroups(categories, categoryType, includeArchived = false)
+    }
+    val allActiveCategoriesForType = remember(categoryGroups) {
+        categoryGroups.flatMap { listOf(it.parent) + it.subCategories }
+    }
+
+    var selectedCategoryId by remember(editingTransaction, selectedType) {
+        mutableStateOf(
+            editingTransaction?.categoryId?.takeIf { id ->
+                allActiveCategoriesForType.any { it.id == id }
+            } ?: categoryGroups.firstOrNull()?.parent?.id,
+        )
+    }
+
+    LaunchedEffect(selectedType, categoryGroups) {
+        if (selectedType != TransactionType.TRANSFER &&
+            allActiveCategoriesForType.none { it.id == selectedCategoryId }
+        ) {
+            selectedCategoryId = categoryGroups.firstOrNull()?.parent?.id
+        }
+    }
+
+    var showCategoryPicker by remember { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
+    var showTimePicker by remember { mutableStateOf(false) }
+    var showDeleteConfirm by remember { mutableStateOf(false) }
+    var errorMessage by remember { mutableStateOf<String?>(null) }
+
+    // FX conversion for cross-currency Transfer
+    val fromCurrency = fromPocket.effectiveCurrencyCode(primaryCurrency)
+    val toCurrency = toPocket.effectiveCurrencyCode(primaryCurrency)
+    val isCrossCurrencyTransfer = selectedType == TransactionType.TRANSFER && fromCurrency != toCurrency
+
+    var rateQuote by remember { mutableStateOf<ExchangeRateQuote?>(null) }
+    var isFetchingRate by remember { mutableStateOf(false) }
+    var rateError by remember { mutableStateOf(false) }
+    var retryToken by remember { mutableStateOf(0) }
+
+    LaunchedEffect(selectedType, fromCurrency, toCurrency, retryToken) {
+        if (!isCrossCurrencyTransfer) {
+            rateQuote = null
+            isFetchingRate = false
+            rateError = false
+        } else {
+            isFetchingRate = true
+            rateError = false
+            rateQuote = null
+            val res = exchangeRateClient.fetchRate(fromCurrency, toCurrency)
+            isFetchingRate = false
+            res.onSuccess { rateQuote = it }.onFailure { rateError = true }
+        }
+    }
+
+    val parsedAmount = amountInput.toLongOrNull() ?: 0L
+    val convertedAmount = if (isCrossCurrencyTransfer) {
+        rateQuote?.let { convertCurrencyAmount(parsedAmount, it.rate) } ?: 0L
+    } else {
+        parsedAmount
+    }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Text(
+                text = if (editingTransaction == null) strings.txSheetCreateTitle else strings.txSheetEditTitle,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            SakuraSegmentedControl(
+                options = listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER),
+                selectedOption = selectedType,
+                onSelectOption = {
+                    selectedType = it
+                    errorMessage = null
+                },
+                optionLabel = { type ->
+                    when (type) {
+                        TransactionType.EXPENSE -> strings.txTypeExpense
+                        TransactionType.INCOME -> strings.txTypeIncome
+                        TransactionType.TRANSFER -> strings.txTypeTransfer
+                    }
+                },
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedTextField(
+                value = amountInput,
+                onValueChange = { raw ->
+                    amountInput = raw.filter { it.isDigit() }
+                    errorMessage = null
+                },
+                label = { Text("${strings.txAmountLabel} ($fromCurrency)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (selectedType != TransactionType.TRANSFER) {
+                Spacer(modifier = Modifier.height(14.dp))
+                Text(
+                    text = strings.txCategoryLabel,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                val quickParents = categoryGroups.map { it.parent }.take(5)
+                val selectedItem = allActiveCategoriesForType.firstOrNull { it.id == selectedCategoryId }
+
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    quickParents.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategoryId == cat.id,
+                            onClick = {
+                                selectedCategoryId = cat.id
+                                errorMessage = null
+                            },
+                            label = { Text(cat.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                            shape = CircleShape,
+                        )
+                    }
+                    if (selectedItem != null && quickParents.none { it.id == selectedItem.id }) {
+                        FilterChip(
+                            selected = true,
+                            onClick = { showCategoryPicker = true },
+                            label = { Text(selectedItem.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                            shape = CircleShape,
+                        )
+                    }
+                    FilterChip(
+                        selected = false,
+                        onClick = { showCategoryPicker = true },
+                        label = { Text(strings.txAllCategoriesChip, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+                        shape = CircleShape,
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            if (selectedType == TransactionType.TRANSFER) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompactPocketDropdown(
+                            label = strings.txFromPocketLabel,
+                            pockets = activePockets,
+                            selected = fromPocket,
+                            primaryCurrency = primaryCurrency,
+                            onSelect = {
+                                fromPocket = it
+                                errorMessage = null
+                            },
+                        )
+                    }
+                    Box(modifier = Modifier.weight(1f)) {
+                        CompactPocketDropdown(
+                            label = strings.txToPocketLabel,
+                            pockets = activePockets,
+                            selected = toPocket,
+                            primaryCurrency = primaryCurrency,
+                            onSelect = {
+                                toPocket = it
+                                errorMessage = null
+                            },
+                        )
+                    }
+                }
+            } else {
+                CompactPocketDropdown(
+                    label = strings.txFromPocketLabel,
+                    pockets = activePockets,
+                    selected = fromPocket,
+                    primaryCurrency = primaryCurrency,
+                    onSelect = {
+                        fromPocket = it
+                        errorMessage = null
+                    },
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            val timeText = "${selectedHour.toString().padStart(2, '0')}:${selectedMinute.toString().padStart(2, '0')}"
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    CompactDateTimeButton(
+                        label = strings.txDateLabel,
+                        valueText = formatSimpleDateShort(selectedDate, strings),
+                        icon = MaterialSymbols.CALENDAR_MONTH,
+                        onClick = { showDatePicker = true },
+                    )
+                }
+                Box(modifier = Modifier.weight(1f)) {
+                    CompactDateTimeButton(
+                        label = strings.txTimeLabel,
+                        valueText = timeText,
+                        icon = MaterialSymbols.SCHEDULE,
+                        onClick = { showTimePicker = true },
+                    )
+                }
+            }
+
+            if (selectedType == TransactionType.TRANSFER && isCrossCurrencyTransfer) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        when {
+                            isFetchingRate -> {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Text(
+                                    text = strings.pocketsTransferFetchingRate,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            rateError -> {
+                                Text(
+                                    text = strings.pocketsTransferRateError,
+                                    fontSize = 12.sp,
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { retryToken++ }) {
+                                    Text(strings.pocketsTransferRetry, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            rateQuote != null -> {
+                                val quote = rateQuote!!
+                                val rateDisplay = "1 $fromCurrency = ${quote.rate} $toCurrency"
+                                val targetFormatted = SakuraCurrencyFormatter.format(convertedAmount, toCurrency)
+                                Text(
+                                    text = strings.pocketsTransferPreview(rateDisplay, targetFormatted),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            OutlinedTextField(
+                value = noteInput,
+                onValueChange = { noteInput = it },
+                label = { Text(strings.txNoteLabel) },
+                placeholder = { Text(strings.txNotePlaceholder) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (errorMessage != null) {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    text = errorMessage.orEmpty(),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
+
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (editingTransaction != null && onDelete != null) {
+                    TextButton(
+                        onClick = { showDeleteConfirm = true },
+                        colors = ButtonDefaults.textButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error,
+                        ),
+                    ) {
+                        Text(strings.txDeleteAction, fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                TextButton(onClick = onDismiss) {
+                    Text(strings.actionCancel)
+                }
+
+                Spacer(modifier = Modifier.width(8.dp))
+
+                val canSubmit = !isCrossCurrencyTransfer || (!isFetchingRate && !rateError && rateQuote != null)
+                Button(
+                    onClick = {
+                        val occurredAtMillis = SakuraDateTime.localDateToEpochMillis(
+                            date = selectedDate,
+                            hour = selectedHour,
+                            minute = selectedMinute,
+                        )
+                        val res = onSave(
+                            editingTransaction?.id,
+                            selectedType,
+                            parsedAmount,
+                            fromPocket.id,
+                            if (selectedType == TransactionType.TRANSFER) toPocket.id else null,
+                            if (selectedType == TransactionType.TRANSFER) null else selectedCategoryId,
+                            occurredAtMillis,
+                            noteInput,
+                            convertedAmount,
+                        )
+                        when (res) {
+                            is TransactionMutationResult.Success -> onDismiss()
+                            is TransactionMutationResult.ValidationError -> {
+                                errorMessage = res.reason.toLocalizedMessage(strings)
+                            }
+                        }
+                    },
+                    enabled = canSubmit,
+                    shape = CircleShape,
+                ) {
+                    Text(strings.txSaveAction, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (showCategoryPicker) {
+        CategoryPickerSheet(
+            title = strings.txCategoryLabel,
+            groups = categoryGroups,
+            selectedCategoryId = selectedCategoryId,
+            onSelectCategory = { cat ->
+                selectedCategoryId = cat.id
+                errorMessage = null
+            },
+            onDismiss = { showCategoryPicker = false },
+        )
+    }
+
+    if (showDatePicker) {
+        val initialMillis = SakuraDateTime.localDateToEpochMillis(selectedDate, hour = 12, minute = 0)
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = initialMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { millis ->
+                            selectedDate = SakuraDateTime.epochMillisToLocalDate(millis)
+                        }
+                        showDatePicker = false
+                    },
+                ) {
+                    Text(strings.actionSave, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) {
+                    Text(strings.actionCancel)
+                }
+            },
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
+
+    if (showTimePicker) {
+        val timePickerState = rememberTimePickerState(
+            initialHour = selectedHour,
+            initialMinute = selectedMinute,
+            is24Hour = true,
+        )
+        AlertDialog(
+            onDismissRequest = { showTimePicker = false },
+            title = { Text(strings.txTimeLabel, fontWeight = FontWeight.Bold) },
+            text = {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    TimePicker(state = timePickerState)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        selectedHour = timePickerState.hour
+                        selectedMinute = timePickerState.minute
+                        showTimePicker = false
+                    },
+                ) {
+                    Text(strings.actionSave, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showTimePicker = false }) {
+                    Text(strings.actionCancel)
+                }
+            },
+        )
+    }
+
+    if (showDeleteConfirm && editingTransaction != null && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirm = false },
+            title = { Text(strings.txDeleteConfirmTitle, fontWeight = FontWeight.Bold) },
+            text = { Text(strings.txDeleteConfirmBody) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteConfirm = false
+                        when (val res = onDelete(editingTransaction.id)) {
+                            is TransactionMutationResult.Success -> onDismiss()
+                            is TransactionMutationResult.ValidationError -> {
+                                errorMessage = res.reason.toLocalizedMessage(strings)
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) {
+                    Text(strings.txDeleteAction, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(strings.actionCancel)
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun CompactPocketDropdown(
+    label: String,
+    pockets: List<PocketItem>,
+    selected: PocketItem,
+    primaryCurrency: SakuraCurrency,
+    onSelect: (PocketItem) -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Box {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { expanded = true },
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = selected.name,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    MaterialSymbol.Filled.Rounded(
+                        icon = MaterialSymbols.KEYBOARD_ARROW_DOWN,
+                        size = 18.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                pockets.forEach { pocket ->
+                    val code = pocket.effectiveCurrencyCode(primaryCurrency)
+                    DropdownMenuItem(
+                        text = {
+                            Text("${pocket.name} (${SakuraCurrencyFormatter.format(pocket.balance, code)})")
+                        },
+                        onClick = {
+                            expanded = false
+                            onSelect(pocket)
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactDateTimeButton(
+    label: String,
+    valueText: String,
+    icon: dev.vicart.compose.material.symbols.SymbolIcon,
+    onClick: () -> Unit,
+) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        Surface(
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .clickable(onClick = onClick),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = valueText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                MaterialSymbol.Filled.Rounded(
+                    icon = icon,
+                    size = 16.dp,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+    }
+}
+
+fun formatSimpleDateShort(date: SimpleDate, strings: SakuraStrings): String {
+    val monthName = strings.activityMonthsShort.getOrElse(date.month - 1) { date.month.toString() }
+    return "${date.day} $monthName ${date.year}"
+}
+
+fun formatSimpleDateDayMonth(date: SimpleDate, strings: SakuraStrings): String {
+    val monthName = strings.activityMonthsShort.getOrElse(date.month - 1) { date.month.toString() }
+    return "${date.day} $monthName"
+}
+
+private fun TransactionValidationError.toLocalizedMessage(strings: SakuraStrings): String {
+    return when (this) {
+        TransactionValidationError.INVALID_AMOUNT -> strings.txErrorInvalidAmount
+        TransactionValidationError.CATEGORY_REQUIRED -> strings.txErrorCategoryRequired
+        TransactionValidationError.SAME_POCKET_TRANSFER -> strings.txErrorSamePocket
+        TransactionValidationError.POCKET_NOT_FOUND,
+        TransactionValidationError.TRANSACTION_NOT_FOUND,
+        TransactionValidationError.DATABASE_UNAVAILABLE,
+        -> strings.txErrorInvalidAmount
+    }
+}
