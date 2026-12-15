@@ -21,7 +21,15 @@ enum class CategoryColorToken(val key: String) {
     PRIMARY("primary"),
     SECONDARY("secondary"),
     TERTIARY("tertiary"),
-    ERROR("error");
+    ERROR("error"),
+    VIOLET("violet"),
+    BLUE("blue"),
+    AQUA("aqua"),
+    MINT("mint"),
+    ORANGE("orange"),
+    AMBER("amber"),
+    ROSE("rose"),
+    SLATE("slate");
 
     companion object {
         fun fromKey(key: String?): CategoryColorToken {

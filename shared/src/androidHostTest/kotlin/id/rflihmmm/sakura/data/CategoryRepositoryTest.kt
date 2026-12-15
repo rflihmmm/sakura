@@ -138,4 +138,39 @@ class CategoryRepositoryTest {
         assertIs<CategoryMutationResult.ValidationError>(lastErr)
         assertEquals(CategoryValidationError.LAST_ACTIVE_PARENT, lastErr.reason)
     }
+
+    @Test
+    fun supportsExtendedColorTokensAndVehicleIcons() {
+        val repo = createRepository()
+        assertEquals(12, CategoryColorToken.entries.size)
+        assertEquals(CategoryColorToken.VIOLET, CategoryColorToken.fromKey("violet"))
+        assertEquals(CategoryColorToken.AQUA, CategoryColorToken.fromKey("aqua"))
+        assertEquals(CategoryColorToken.SLATE, CategoryColorToken.fromKey("slate"))
+
+        val transportGroup = buildCategoryGroups(repo.categories.value, CategoryType.EXPENSE)
+            .first { it.parent.name == "Transport" }
+
+        val motoSub = repo.createCategory(
+            name = "Motor",
+            type = CategoryType.EXPENSE,
+            iconKey = "two_wheeler",
+            colorToken = CategoryColorToken.ORANGE,
+            parentId = transportGroup.parent.id,
+        )
+        assertIs<CategoryMutationResult.Success>(motoSub)
+
+        val bikeSub = repo.createCategory(
+            name = "Sepeda",
+            type = CategoryType.EXPENSE,
+            iconKey = "pedal_bike",
+            colorToken = CategoryColorToken.AQUA,
+            parentId = transportGroup.parent.id,
+        )
+        assertIs<CategoryMutationResult.Success>(bikeSub)
+
+        val updatedTransport = buildCategoryGroups(repo.categories.value, CategoryType.EXPENSE)
+            .first { it.parent.id == transportGroup.parent.id }
+        assertTrue(updatedTransport.subCategories.any { it.iconKey == "two_wheeler" && it.colorToken == CategoryColorToken.ORANGE })
+        assertTrue(updatedTransport.subCategories.any { it.iconKey == "pedal_bike" && it.colorToken == CategoryColorToken.AQUA })
+    }
 }

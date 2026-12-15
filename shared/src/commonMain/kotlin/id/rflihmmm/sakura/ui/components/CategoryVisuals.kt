@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -58,14 +59,25 @@ object SakuraIconCatalog {
         CategoryIconOption("grocery", MaterialSymbols.GROCERY),
         CategoryIconOption("commute", MaterialSymbols.COMMUTE),
         CategoryIconOption("directions_car", MaterialSymbols.DIRECTIONS_CAR),
+        CategoryIconOption("two_wheeler", MaterialSymbols.TWO_WHEELER),
+        CategoryIconOption("pedal_bike", MaterialSymbols.PEDAL_BIKE),
+        CategoryIconOption("local_gas_station", MaterialSymbols.LOCAL_GAS_STATION),
         CategoryIconOption("receipt", MaterialSymbols.RECEIPT),
         CategoryIconOption("electric_bolt", MaterialSymbols.ELECTRIC_BOLT),
+        CategoryIconOption("water_drop", MaterialSymbols.WATER_DROP),
+        CategoryIconOption("wifi", MaterialSymbols.WIFI),
+        CategoryIconOption("phone_android", MaterialSymbols.PHONE_ANDROID),
         CategoryIconOption("home", MaterialSymbols.HOME),
         CategoryIconOption("celebration", MaterialSymbols.CELEBRATION),
         CategoryIconOption("movie", MaterialSymbols.MOVIE),
+        CategoryIconOption("music_note", MaterialSymbols.MUSIC_NOTE),
         CategoryIconOption("sports_esports", MaterialSymbols.SPORTS_ESPORTS),
+        CategoryIconOption("fitness_center", MaterialSymbols.FITNESS_CENTER),
         CategoryIconOption("health_and_safety", MaterialSymbols.HEALTH_AND_SAFETY),
+        CategoryIconOption("spa", MaterialSymbols.SPA),
         CategoryIconOption("school", MaterialSymbols.SCHOOL),
+        CategoryIconOption("book", MaterialSymbols.BOOK),
+        CategoryIconOption("child_care", MaterialSymbols.CHILD_CARE),
         CategoryIconOption("checkroom", MaterialSymbols.CHECKROOM),
         CategoryIconOption("devices", MaterialSymbols.DEVICES),
         CategoryIconOption("subscriptions", MaterialSymbols.SUBSCRIPTIONS),
@@ -100,6 +112,7 @@ data class CategoryColorPair(
 @ReadOnlyComposable
 fun resolveCategoryColors(colorToken: CategoryColorToken): CategoryColorPair {
     val scheme = MaterialTheme.colorScheme
+    val isDark = scheme.surface.luminance() < 0.5f
     return when (colorToken) {
         CategoryColorToken.PRIMARY -> CategoryColorPair(
             containerColor = scheme.primaryContainer,
@@ -121,6 +134,46 @@ fun resolveCategoryColors(colorToken: CategoryColorToken): CategoryColorPair {
             contentColor = scheme.onErrorContainer,
             accentColor = scheme.error,
         )
+        CategoryColorToken.VIOLET -> if (isDark) {
+            CategoryColorPair(Color(0xFF3E2B66), Color(0xFFE4D6FF), Color(0xFFB794FF))
+        } else {
+            CategoryColorPair(Color(0xFFEDE4FF), Color(0xFF4A258C), Color(0xFF7C4DFF))
+        }
+        CategoryColorToken.BLUE -> if (isDark) {
+            CategoryColorPair(Color(0xFF1A3A5C), Color(0xFFD0E6FF), Color(0xFF7CB8FF))
+        } else {
+            CategoryColorPair(Color(0xFFDCEEFF), Color(0xFF0E478A), Color(0xFF2979FF))
+        }
+        CategoryColorToken.AQUA -> if (isDark) {
+            CategoryColorPair(Color(0xFF124442), Color(0xFFBDF5F0), Color(0xFF4DD8CE))
+        } else {
+            CategoryColorPair(Color(0xFFD4F7F4), Color(0xFF005753), Color(0xFF00A89C))
+        }
+        CategoryColorToken.MINT -> if (isDark) {
+            CategoryColorPair(Color(0xFF1B472B), Color(0xFFC5F2D4), Color(0xFF5CD188))
+        } else {
+            CategoryColorPair(Color(0xFFDCF7E5), Color(0xFF145A32), Color(0xFF2E9E5B))
+        }
+        CategoryColorToken.ORANGE -> if (isDark) {
+            CategoryColorPair(Color(0xFF542912), Color(0xFFFFD5B8), Color(0xFFFF9B52))
+        } else {
+            CategoryColorPair(Color(0xFFFFE8D6), Color(0xFF8C3800), Color(0xFFF57C00))
+        }
+        CategoryColorToken.AMBER -> if (isDark) {
+            CategoryColorPair(Color(0xFF4B390D), Color(0xFFFFE7A3), Color(0xFFFFCA3A))
+        } else {
+            CategoryColorPair(Color(0xFFFFF2CC), Color(0xFF6E4E00), Color(0xFFE5A000))
+        }
+        CategoryColorToken.ROSE -> if (isDark) {
+            CategoryColorPair(Color(0xFF571E36), Color(0xFFFFCEE0), Color(0xFFFF75A4))
+        } else {
+            CategoryColorPair(Color(0xFFFFE0EB), Color(0xFF7D1D45), Color(0xFFE91E63))
+        }
+        CategoryColorToken.SLATE -> if (isDark) {
+            CategoryColorPair(Color(0xFF3A3638), Color(0xFFE8E3E5), Color(0xFFB3AAAE))
+        } else {
+            CategoryColorPair(Color(0xFFECE8EA), Color(0xFF3D3639), Color(0xFF756C70))
+        }
     }
 }
 
@@ -169,41 +222,50 @@ fun IconColorPickerGrid(
         )
         Spacer(modifier = Modifier.height(8.dp))
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            CategoryColorToken.entries.forEach { token ->
-                val colors = resolveCategoryColors(token)
-                val isSelected = token == selectedColorToken
-                Box(
-                    modifier = Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .background(colors.containerColor)
-                        .then(
-                            if (isSelected) {
-                                Modifier.border(2.5.dp, colors.accentColor, CircleShape)
-                            } else {
-                                Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
-                            },
-                        )
-                        .clickable { onSelectColor(token) },
-                    contentAlignment = Alignment.Center,
+        val colorRows = CategoryColorToken.entries.chunked(6)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            colorRows.forEach { rowTokens ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    if (isSelected) {
-                        MaterialSymbol.Filled.Rounded(
-                            icon = MaterialSymbols.CHECK,
-                            size = 18.dp,
-                            tint = colors.contentColor,
-                        )
-                    } else {
+                    rowTokens.forEach { token ->
+                        val colors = resolveCategoryColors(token)
+                        val isSelected = token == selectedColorToken
                         Box(
                             modifier = Modifier
-                                .size(12.dp)
+                                .weight(1f)
+                                .aspectRatio(1f)
                                 .clip(CircleShape)
-                                .background(colors.accentColor),
-                        )
+                                .background(colors.containerColor)
+                                .then(
+                                    if (isSelected) {
+                                        Modifier.border(2.5.dp, colors.accentColor, CircleShape)
+                                    } else {
+                                        Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                                    },
+                                )
+                                .clickable { onSelectColor(token) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isSelected) {
+                                MaterialSymbol.Filled.Rounded(
+                                    icon = MaterialSymbols.CHECK,
+                                    size = 18.dp,
+                                    tint = colors.contentColor,
+                                )
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(colors.accentColor),
+                                )
+                            }
+                        }
+                    }
+                    repeat(6 - rowTokens.size) {
+                        Spacer(modifier = Modifier.weight(1f))
                     }
                 }
             }
