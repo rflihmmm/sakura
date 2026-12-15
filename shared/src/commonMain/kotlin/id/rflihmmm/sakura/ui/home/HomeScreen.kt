@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +54,7 @@ data class HomePocketPreview(
     val badge: String,
     val containerColor: Color,
     val contentColor: Color,
+    val accentColor: Color = contentColor,
 )
 
 data class HomeTransactionPreview(
@@ -75,7 +77,6 @@ fun HomeScreen(
     remainingPlan: String = "Rp 1.420.000",
     onSettingsClick: () -> Unit = {},
     onQuickAddClick: () -> Unit = {},
-    onMovePocketClick: () -> Unit = {},
     onManagePocketsClick: () -> Unit = {},
     onSeeAllTransactionsClick: () -> Unit = {},
     onTransactionClick: (TransactionItem) -> Unit = {},
@@ -109,6 +110,7 @@ fun HomeScreen(
                 badge = badgeText,
                 containerColor = colors.containerColor,
                 contentColor = colors.contentColor,
+                accentColor = colors.accentColor,
             )
         }
     } else {
@@ -169,7 +171,7 @@ fun HomeScreen(
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.surface)
             .statusBarsPadding(),
-        contentPadding = PaddingValues(bottom = 96.dp),
+        contentPadding = PaddingValues(bottom = 28.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         item {
@@ -184,7 +186,6 @@ fun HomeScreen(
                 totalBalance = resolvedTotalBalance,
                 remainingPlan = remainingPlan,
                 onQuickAddClick = onQuickAddClick,
-                onMovePocketClick = onMovePocketClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
         }
@@ -202,7 +203,10 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 items(pockets) { pocket ->
-                    PocketPreviewCard(pocket = pocket)
+                    PocketPreviewCard(
+                        pocket = pocket,
+                        onClick = onManagePocketsClick,
+                    )
                 }
             }
         }
@@ -323,83 +327,83 @@ private fun HeroBalanceCard(
     totalBalance: String,
     remainingPlan: String,
     onQuickAddClick: () -> Unit,
-    onMovePocketClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.primary),
-    ) {
-        // Decorative expressive blossom circles
-        Box(
-            modifier = Modifier
-                .size(160.dp)
-                .align(Alignment.TopEnd)
-                .offset(x = 40.dp, y = (-36).dp)
-                .clip(CircleShape)
-                .background(Color.White.copy(alpha = 0.14f)),
-        )
-        Box(
-            modifier = Modifier
-                .size(100.dp)
-                .align(Alignment.BottomEnd)
-                .offset(x = 26.dp, y = 24.dp)
-                .clip(CircleShape)
-                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.22f)),
-        )
+    val strings = sakuraStrings()
+    val heroBrush = Brush.linearGradient(
+        colors = listOf(
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
+        ),
+    )
 
-        val strings = sakuraStrings()
-        Column(
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        modifier = modifier.fillMaxWidth(),
+    ) {
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(24.dp),
+                .background(heroBrush),
         ) {
-            Text(
-                text = strings.homeTotalBalance,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = MaterialTheme.colorScheme.primaryContainer,
+            Box(
+                modifier = Modifier
+                    .size(160.dp)
+                    .align(Alignment.TopEnd)
+                    .offset(x = 40.dp, y = (-36).dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
             )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = totalBalance,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimary,
+            Box(
+                modifier = Modifier
+                    .size(100.dp)
+                    .align(Alignment.BottomEnd)
+                    .offset(x = 26.dp, y = 24.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.08f)),
             )
-            Spacer(modifier = Modifier.height(10.dp))
-            Surface(
-                color = Color.White,
-                shape = CircleShape,
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(24.dp),
             ) {
                 Text(
-                    text = strings.homeRemainingPlan(remainingPlan),
-                    fontSize = 11.sp,
+                    text = strings.homeTotalBalance,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
                 )
-            }
-            Spacer(modifier = Modifier.height(16.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = totalBalance,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        text = strings.homeRemainingPlan(remainingPlan),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                    )
+                }
+                Spacer(modifier = Modifier.height(16.dp))
                 HeroPillButton(
                     text = strings.homeQuickAdd,
-                    backgroundColor = MaterialTheme.colorScheme.primaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                    backgroundColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
                     onClick = onQuickAddClick,
-                    modifier = Modifier.weight(1f),
-                )
-                HeroPillButton(
-                    text = strings.homeTransfer,
-                    backgroundColor = Color.White,
-                    contentColor = MaterialTheme.colorScheme.primary,
-                    onClick = onMovePocketClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
@@ -467,43 +471,63 @@ private fun SectionHeader(
 }
 
 @Composable
-private fun PocketPreviewCard(pocket: HomePocketPreview) {
-    Column(
+private fun PocketPreviewCard(
+    pocket: HomePocketPreview,
+    onClick: () -> Unit,
+) {
+    val cardBrush = Brush.linearGradient(
+        colors = listOf(
+            pocket.containerColor,
+            pocket.accentColor.copy(alpha = 0.22f),
+        ),
+    )
+
+    Surface(
+        color = pocket.containerColor,
+        shape = RoundedCornerShape(24.dp),
         modifier = Modifier
             .width(156.dp)
             .clip(RoundedCornerShape(24.dp))
-            .background(pocket.containerColor)
-            .padding(16.dp),
+            .clickable(onClick = onClick),
     ) {
-        Text(
-            text = pocket.name,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = pocket.contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = pocket.balance,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-            color = pocket.contentColor,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        Spacer(modifier = Modifier.height(10.dp))
-        Surface(
-            color = Color.White,
-            shape = CircleShape,
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cardBrush)
+                .padding(16.dp),
         ) {
             Text(
-                text = pocket.badge,
-                fontSize = 10.sp,
+                text = pocket.name,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = pocket.contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = pocket.balance,
+                fontSize = 16.sp,
                 fontWeight = FontWeight.Bold,
                 color = pocket.contentColor,
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                shape = CircleShape,
+            ) {
+                Text(
+                    text = pocket.badge,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                )
+            }
         }
     }
 }

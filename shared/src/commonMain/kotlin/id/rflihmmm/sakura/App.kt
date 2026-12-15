@@ -226,8 +226,7 @@ fun App(
                                     )
                                 },
                                 floatingActionButton = {
-                                    val showFab = selectedDestination == SakuraDestination.HOME ||
-                                        selectedDestination == SakuraDestination.HISTORY ||
+                                    val showFab = selectedDestination == SakuraDestination.HISTORY ||
                                         selectedDestination == SakuraDestination.BUDGETS ||
                                         selectedDestination == SakuraDestination.POCKETS
                                     AnimatedVisibility(
