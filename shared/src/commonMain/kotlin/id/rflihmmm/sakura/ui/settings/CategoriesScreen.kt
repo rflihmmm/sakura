@@ -27,8 +27,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -142,12 +144,26 @@ fun CategoriesScreen(
             SakuraSubPageTopBar(
                 title = strings.categoriesTitle,
                 onBackClick = onBackClick,
-                trailingContent = {
-                    SakuraPillBadge(
+            )
+        },
+        floatingActionButton = {
+            ExtendedFloatingActionButton(
+                onClick = { editorState = CategoryEditorState.CreateParent(selectedType) },
+                shape = CircleShape,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
+                icon = {
+                    MaterialSymbol.Filled.Rounded(
+                        icon = MaterialSymbols.ADD,
+                        weight = FontWeight.Bold,
+                        size = 20.dp,
+                        tint = MaterialTheme.colorScheme.onPrimary,
+                    )
+                },
+                text = {
+                    Text(
                         text = strings.categoriesAddButton,
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        onClick = { editorState = CategoryEditorState.CreateParent(selectedType) },
+                        fontWeight = FontWeight.Bold,
                     )
                 },
             )
@@ -157,7 +173,7 @@ fun CategoriesScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding),
-            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 32.dp),
+            contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 8.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "type_segment") {
@@ -402,22 +418,21 @@ private fun CategoryGroupCard(
                 Spacer(modifier = Modifier.width(8.dp))
 
                 if (isExpanded) {
-                    Text(
-                        text = strings.categoriesEdit,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .clickable(onClick = onEditParent)
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                    )
+                    IconButton(
+                        onClick = onEditParent,
+                        modifier = Modifier.size(34.dp),
+                    ) {
+                        MaterialSymbol.Outlined.Rounded(
+                            icon = MaterialSymbols.EDIT,
+                            size = 18.dp,
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     Spacer(modifier = Modifier.width(4.dp))
-                    SakuraPillBadge(
-                        text = strings.categoriesAddSubLong,
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        contentColor = MaterialTheme.colorScheme.onSurface,
-                        onClick = onAddSubCategory,
+                    MaterialSymbol.Filled.Rounded(
+                        icon = MaterialSymbols.KEYBOARD_ARROW_UP,
+                        size = 20.dp,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else if (subCount == 0) {
                     SakuraPillBadge(
@@ -476,32 +491,32 @@ private fun CategoryGroupCard(
                                         overflow = TextOverflow.Ellipsis,
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = strings.categoriesEdit,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
+                                    IconButton(
+                                        onClick = { onEditSubCategory(sub) },
+                                        modifier = Modifier.size(32.dp),
+                                    ) {
+                                        MaterialSymbol.Outlined.Rounded(
+                                            icon = MaterialSymbols.EDIT,
+                                            size = 17.dp,
+                                            tint = MaterialTheme.colorScheme.primary,
+                                        )
+                                    }
                                 }
                             }
                         }
+                    }
 
-                        Text(
-                            text = if (parent.type == CategoryType.EXPENSE) {
-                                strings.categoriesBudgetHint(parent.name)
-                            } else {
-                                strings.categoriesSubHint
-                            },
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                        )
-                    } else {
-                        Text(
-                            text = strings.categoriesSubHint,
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        SakuraPillBadge(
+                            text = strings.categoriesAddSubLong,
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                            onClick = onAddSubCategory,
                         )
                     }
                 }
