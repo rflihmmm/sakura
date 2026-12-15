@@ -1,0 +1,5 @@
+-- Migration 3 -> 4:
+-- Add wallet_type and optional currency_code (for Valas pockets) to pockets.
+
+ALTER TABLE pockets ADD COLUMN wallet_type TEXT NOT NULL DEFAULT 'BANK';
+ALTER TABLE pockets ADD COLUMN currency_code TEXT;

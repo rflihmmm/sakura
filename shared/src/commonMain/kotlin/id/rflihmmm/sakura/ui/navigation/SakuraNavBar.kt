@@ -43,7 +43,7 @@ enum class SakuraDestination(
     val symbol: SymbolIcon,
 ) {
     HOME(MaterialSymbols.HOME),
-    HISTORY(MaterialSymbols.CALENDAR_MONTH),
+    HISTORY(MaterialSymbols.RECEIPT_LONG),
     BUDGETS(MaterialSymbols.SAVINGS),
     ANALYTICS(MaterialSymbols.BAR_CHART),
     POCKETS(MaterialSymbols.ACCOUNT_BALANCE_WALLET);

@@ -27,7 +27,9 @@ import androidx.compose.ui.unit.dp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.CategoryRepository
+import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
+import id.rflihmmm.sakura.data.createFrankfurterExchangeRateClient
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
@@ -36,6 +38,7 @@ import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
 import id.rflihmmm.sakura.ui.navigation.SakuraDestination
+import id.rflihmmm.sakura.ui.pockets.PocketsScreen
 import id.rflihmmm.sakura.ui.settings.CategoriesScreen
 import id.rflihmmm.sakura.ui.settings.SettingsScreen
 import id.rflihmmm.sakura.ui.theme.SakuraTheme
@@ -62,8 +65,15 @@ fun App(
     val categoryRepository = remember(database) {
         CategoryRepository(database)
     }
+    val pocketRepository = remember(database) {
+        PocketRepository(database)
+    }
+    val exchangeRateClient = remember {
+        createFrankfurterExchangeRateClient()
+    }
     val preferences by preferencesRepository.state.collectAsState()
     val categories by categoryRepository.categories.collectAsState()
+    val pockets by pocketRepository.pockets.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
 
     CompositionLocalProvider(LocalAppLanguage provides preferences.language) {
@@ -79,6 +89,7 @@ fun App(
             val strings = sakuraStrings()
             var selectedDestination by remember { mutableStateOf(SakuraDestination.HOME) }
             var subRoute by remember { mutableStateOf(AppSubRoute.NONE) }
+            var showCreatePocketSheet by remember { mutableStateOf(false) }
 
             Box(
                 modifier = Modifier
@@ -127,9 +138,15 @@ fun App(
                                 )
                             },
                             floatingActionButton = {
-                                if (selectedDestination == SakuraDestination.HOME) {
+                                if (selectedDestination == SakuraDestination.HOME ||
+                                    selectedDestination == SakuraDestination.POCKETS
+                                ) {
                                     ExtendedFloatingActionButton(
-                                        onClick = { /* UI-only placeholder */ },
+                                        onClick = {
+                                            if (selectedDestination == SakuraDestination.POCKETS) {
+                                                showCreatePocketSheet = true
+                                            }
+                                        },
                                         shape = CircleShape,
                                         containerColor = MaterialTheme.colorScheme.primary,
                                         contentColor = MaterialTheme.colorScheme.onPrimary,
@@ -143,7 +160,11 @@ fun App(
                                         },
                                         text = {
                                             Text(
-                                                text = strings.actionRecord,
+                                                text = if (selectedDestination == SakuraDestination.POCKETS) {
+                                                    strings.pocketsAddButton
+                                                } else {
+                                                    strings.actionRecord
+                                                },
                                                 fontWeight = FontWeight.Bold,
                                             )
                                         },
@@ -156,9 +177,28 @@ fun App(
                                     HomeScreen(
                                         modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                                         userName = preferences.userName,
+                                        pocketItems = pockets,
+                                        primaryCurrency = preferences.currency,
                                         onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
+                                        onMovePocketClick = { selectedDestination = SakuraDestination.POCKETS },
                                         onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
                                         onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
+                                    )
+                                }
+
+                                SakuraDestination.POCKETS -> {
+                                    PocketsScreen(
+                                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                        pockets = pockets,
+                                        primaryCurrency = preferences.currency,
+                                        exchangeRateClient = exchangeRateClient,
+                                        showCreateSheet = showCreatePocketSheet,
+                                        onDismissCreateSheet = { showCreatePocketSheet = false },
+                                        onCreatePocket = pocketRepository::createPocket,
+                                        onUpdatePocket = pocketRepository::updatePocket,
+                                        onArchivePocket = pocketRepository::archivePocket,
+                                        onRestorePocket = pocketRepository::restorePocket,
+                                        onTransferBalance = pocketRepository::transferBetweenPockets,
                                     )
                                 }
 

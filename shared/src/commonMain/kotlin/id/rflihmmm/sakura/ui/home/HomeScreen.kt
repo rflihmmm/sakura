@@ -25,6 +25,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,7 +37,13 @@ import androidx.compose.ui.unit.sp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import dev.vicart.compose.material.symbols.SymbolIcon
+import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.data.PocketWalletType
+import id.rflihmmm.sakura.data.SakuraCurrency
+import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
+import id.rflihmmm.sakura.data.computePocketSummary
 import id.rflihmmm.sakura.i18n.sakuraStrings
+import id.rflihmmm.sakura.ui.components.resolveCategoryColors
 
 data class HomePocketPreview(
     val name: String,
@@ -59,6 +66,8 @@ data class HomeTransactionPreview(
 fun HomeScreen(
     modifier: Modifier = Modifier,
     userName: String = "Rafli",
+    pocketItems: List<PocketItem> = emptyList(),
+    primaryCurrency: SakuraCurrency = SakuraCurrency.IDR,
     totalBalance: String = "Rp 14.850.000",
     remainingPlan: String = "Rp 1.420.000",
     onSettingsClick: () -> Unit = {},
@@ -68,29 +77,61 @@ fun HomeScreen(
     onSeeAllTransactionsClick: () -> Unit = {},
 ) {
     val strings = sakuraStrings()
-    val pockets = listOf(
-        HomePocketPreview(
-            name = "Daily Pocket",
-            balance = "Rp 4.250.000",
-            badge = "Active",
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
-        HomePocketPreview(
-            name = "Sakura Savings",
-            balance = "Rp 8.600.000",
-            badge = "+Rp 1.5M",
-            containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-            contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        ),
-        HomePocketPreview(
-            name = "Emergency Fund",
-            balance = "Rp 2.000.000",
-            badge = "Safe",
-            containerColor = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ),
-    )
+    val activePocketItems = remember(pocketItems) { pocketItems.filter { !it.isArchived } }
+    val resolvedTotalBalance = if (activePocketItems.isNotEmpty()) {
+        val summary = computePocketSummary(activePocketItems, primaryCurrency)
+        SakuraCurrencyFormatter.format(summary.primaryCurrencyTotal, primaryCurrency.code)
+    } else {
+        totalBalance
+    }
+    val pockets = if (activePocketItems.isNotEmpty()) {
+        activePocketItems.map { pocket ->
+            val colors = resolveCategoryColors(pocket.colorToken)
+            val code = pocket.effectiveCurrencyCode(primaryCurrency)
+            val badgeText = when {
+                pocket.isPrimary -> strings.pocketsPrimaryBadge
+                pocket.walletType == PocketWalletType.VALAS -> code
+                pocket.description.isNotBlank() -> pocket.description
+                else -> when (pocket.walletType) {
+                    PocketWalletType.BANK -> strings.pocketsTypeBank
+                    PocketWalletType.EWALLET -> strings.pocketsTypeEwallet
+                    PocketWalletType.CASH -> strings.pocketsTypeCash
+                    PocketWalletType.VALAS -> code
+                }
+            }
+            HomePocketPreview(
+                name = pocket.name,
+                balance = SakuraCurrencyFormatter.format(pocket.balance, code),
+                badge = badgeText,
+                containerColor = colors.containerColor,
+                contentColor = colors.contentColor,
+            )
+        }
+    } else {
+        listOf(
+            HomePocketPreview(
+                name = "Daily Pocket",
+                balance = "Rp 4.250.000",
+                badge = "Active",
+                containerColor = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ),
+            HomePocketPreview(
+                name = "Sakura Savings",
+                balance = "Rp 8.600.000",
+                badge = "+Rp 1.5M",
+                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+            ),
+            HomePocketPreview(
+                name = "Emergency Fund",
+                balance = "Rp 2.000.000",
+                badge = "Safe",
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ),
+        )
+    }
 
     val transactions = listOf(
         HomeTransactionPreview(
@@ -136,7 +177,7 @@ fun HomeScreen(
 
         item {
             HeroBalanceCard(
-                totalBalance = totalBalance,
+                totalBalance = resolvedTotalBalance,
                 remainingPlan = remainingPlan,
                 onQuickAddClick = onQuickAddClick,
                 onMovePocketClick = onMovePocketClick,

@@ -423,7 +423,7 @@ private fun CategoryGroupCard(
                         modifier = Modifier.size(34.dp),
                     ) {
                         MaterialSymbol.Outlined.Rounded(
-                            icon = MaterialSymbols.EDIT,
+                            icon = MaterialSymbols.EDIT_SQUARE,
                             size = 18.dp,
                             tint = MaterialTheme.colorScheme.primary,
                         )
@@ -496,7 +496,7 @@ private fun CategoryGroupCard(
                                         modifier = Modifier.size(32.dp),
                                     ) {
                                         MaterialSymbol.Outlined.Rounded(
-                                            icon = MaterialSymbols.EDIT,
+                                            icon = MaterialSymbols.EDIT_SQUARE,
                                             size = 17.dp,
                                             tint = MaterialTheme.colorScheme.primary,
                                         )

@@ -55,7 +55,7 @@ object SakuraDatabaseFactory {
             if (queries.countPockets().executeAsOne() == 0L) {
                 queries.insertPocket(
                     name = "Daily Pocket",
-                    description = "Everyday expenses",
+                    description = "BCA",
                     balance = 0L,
                     target_amount = null,
                     color_token = "primary",
@@ -64,10 +64,12 @@ object SakuraDatabaseFactory {
                     sort_order = 0L,
                     created_at = nowMillis,
                     updated_at = nowMillis,
+                    wallet_type = "BANK",
+                    currency_code = null,
                 )
                 queries.insertPocket(
                     name = "Sakura Savings",
-                    description = "Monthly savings goal",
+                    description = "GoPay",
                     balance = 0L,
                     target_amount = 10_000_000L,
                     color_token = "tertiary",
@@ -76,18 +78,22 @@ object SakuraDatabaseFactory {
                     sort_order = 1L,
                     created_at = nowMillis,
                     updated_at = nowMillis,
+                    wallet_type = "EWALLET",
+                    currency_code = null,
                 )
                 queries.insertPocket(
                     name = "Emergency Fund",
-                    description = "6-month safety net",
+                    description = "CASH",
                     balance = 0L,
                     target_amount = null,
                     color_token = "secondary",
-                    icon_key = "shield",
+                    icon_key = "payments",
                     is_primary = 0L,
                     sort_order = 2L,
                     created_at = nowMillis,
                     updated_at = nowMillis,
+                    wallet_type = "CASH",
+                    currency_code = null,
                 )
             }
 
