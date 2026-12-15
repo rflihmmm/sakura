@@ -196,6 +196,8 @@ fun RecordTransactionSheet(
     primaryCurrency: SakuraCurrency,
     exchangeRateClient: ExchangeRateClient,
     initialDate: SimpleDate,
+    initialType: TransactionType = TransactionType.EXPENSE,
+    lockTransactionType: Boolean = false,
     editingTransaction: TransactionItem? = null,
     onDismiss: () -> Unit,
     onSave: (
@@ -216,8 +218,8 @@ fun RecordTransactionSheet(
     val activePockets = remember(pockets) { pockets.filter { !it.isArchived } }
     if (activePockets.isEmpty()) return
 
-    var selectedType by remember(editingTransaction) {
-        mutableStateOf(editingTransaction?.type ?: TransactionType.EXPENSE)
+    var selectedType by remember(editingTransaction, initialType) {
+        mutableStateOf(editingTransaction?.type ?: initialType)
     }
     var amountInput by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.amount?.toString().orEmpty())
@@ -325,29 +327,35 @@ fun RecordTransactionSheet(
                 .padding(bottom = 28.dp),
         ) {
             Text(
-                text = if (editingTransaction == null) strings.txSheetCreateTitle else strings.txSheetEditTitle,
+                text = when {
+                    editingTransaction != null -> strings.txSheetEditTitle
+                    lockTransactionType && selectedType == TransactionType.TRANSFER -> strings.txTransferLabel
+                    else -> strings.txSheetCreateTitle
+                },
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
             )
 
-            Spacer(modifier = Modifier.height(14.dp))
+            if (!lockTransactionType) {
+                Spacer(modifier = Modifier.height(14.dp))
 
-            SakuraSegmentedControl(
-                options = listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER),
-                selectedOption = selectedType,
-                onSelectOption = {
-                    selectedType = it
-                    errorMessage = null
-                },
-                optionLabel = { type ->
-                    when (type) {
-                        TransactionType.EXPENSE -> strings.txTypeExpense
-                        TransactionType.INCOME -> strings.txTypeIncome
-                        TransactionType.TRANSFER -> strings.txTypeTransfer
-                    }
-                },
-            )
+                SakuraSegmentedControl(
+                    options = listOf(TransactionType.EXPENSE, TransactionType.INCOME, TransactionType.TRANSFER),
+                    selectedOption = selectedType,
+                    onSelectOption = {
+                        selectedType = it
+                        errorMessage = null
+                    },
+                    optionLabel = { type ->
+                        when (type) {
+                            TransactionType.EXPENSE -> strings.txTypeExpense
+                            TransactionType.INCOME -> strings.txTypeIncome
+                            TransactionType.TRANSFER -> strings.txTypeTransfer
+                        }
+                    },
+                )
+            }
 
             Spacer(modifier = Modifier.height(14.dp))
 

@@ -125,13 +125,7 @@ fun PocketsScreen(
     ) -> PocketMutationResult,
     onArchivePocket: (id: Long) -> PocketMutationResult,
     onRestorePocket: (id: Long) -> PocketMutationResult,
-    onTransferBalance: (
-        fromPocketId: Long,
-        toPocketId: Long,
-        sourceAmount: Long,
-        convertedTargetAmount: Long,
-        note: String,
-    ) -> PocketMutationResult,
+    onMoveBalanceClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = sakuraStrings()
@@ -146,7 +140,6 @@ fun PocketsScreen(
 
     var showArchived by remember { mutableStateOf(false) }
     var editorState by remember { mutableStateOf<PocketEditorState?>(null) }
-    var showTransferSheet by remember { mutableStateOf(false) }
 
     LaunchedEffect(showCreateSheet) {
         if (showCreateSheet) {
@@ -201,7 +194,7 @@ fun PocketsScreen(
                                 snackbarHostState.showSnackbar(strings.pocketsTransferNeedTwo)
                             }
                         } else {
-                            showTransferSheet = true
+                            onMoveBalanceClick()
                         }
                     },
                 )
@@ -334,25 +327,6 @@ fun PocketsScreen(
                 when (val result = onArchivePocket(pocketId)) {
                     is PocketMutationResult.Success -> {
                         editorState = null
-                        null
-                    }
-                    is PocketMutationResult.ValidationError -> result.reason.toLocalizedMessage(strings)
-                }
-            },
-        )
-    }
-
-    if (showTransferSheet && activePockets.size >= 2) {
-        PocketTransferSheet(
-            pockets = activePockets,
-            primaryCurrency = primaryCurrency,
-            exchangeRateClient = exchangeRateClient,
-            strings = strings,
-            onDismiss = { showTransferSheet = false },
-            onConfirmTransfer = { fromId, toId, sourceAmt, convertedAmt, note ->
-                when (val result = onTransferBalance(fromId, toId, sourceAmt, convertedAmt, note)) {
-                    is PocketMutationResult.Success -> {
-                        showTransferSheet = false
                         null
                     }
                     is PocketMutationResult.ValidationError -> result.reason.toLocalizedMessage(strings)

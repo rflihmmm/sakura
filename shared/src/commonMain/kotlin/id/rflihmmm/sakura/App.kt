@@ -46,6 +46,7 @@ import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleDate
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.TransactionRepository
+import id.rflihmmm.sakura.data.TransactionType
 import id.rflihmmm.sakura.data.createFrankfurterExchangeRateClient
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
@@ -73,6 +74,8 @@ private enum class AppSubRoute {
 
 private data class TxSheetRequest(
     val initialDate: SimpleDate,
+    val initialType: TransactionType = TransactionType.EXPENSE,
+    val lockTransactionType: Boolean = false,
     val editing: TransactionItem? = null,
 )
 
@@ -294,7 +297,6 @@ fun App(
                                                 onQuickAddClick = {
                                                     txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
                                                 },
-                                                onMovePocketClick = { selectedDestination = SakuraDestination.POCKETS },
                                                 onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
                                                 onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
                                                 onTransactionClick = { tx ->
@@ -338,7 +340,13 @@ fun App(
                                                 onUpdatePocket = pocketRepository::updatePocket,
                                                 onArchivePocket = pocketRepository::archivePocket,
                                                 onRestorePocket = pocketRepository::restorePocket,
-                                                onTransferBalance = pocketRepository::transferBetweenPockets,
+                                                onMoveBalanceClick = {
+                                                    txSheetRequest = TxSheetRequest(
+                                                        initialDate = SakuraDateTime.today(),
+                                                        initialType = TransactionType.TRANSFER,
+                                                        lockTransactionType = true,
+                                                    )
+                                                },
                                             )
                                         }
 
@@ -401,6 +409,8 @@ fun App(
                                 primaryCurrency = preferences.currency,
                                 exchangeRateClient = exchangeRateClient,
                                 initialDate = activeTxSheet.initialDate,
+                                initialType = activeTxSheet.initialType,
+                                lockTransactionType = activeTxSheet.lockTransactionType,
                                 editingTransaction = activeTxSheet.editing,
                                 onDismiss = { txSheetRequest = null },
                                 onSave = { editingId, type, amount, pocketId, toPocketId, categoryId, occurredAt, note, convertedTargetAmount ->
