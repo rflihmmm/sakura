@@ -15,7 +15,7 @@ private class AndroidFrankfurterExchangeRateClient : ExchangeRateClient {
 
         return withContext(Dispatchers.IO) {
             runCatching {
-                val url = URL("https://api.frankfurter.app/latest?from=$normFrom&to=$normTo")
+                val url = URL(frankfurterRateUrl(normFrom, normTo))
                 val conn = (url.openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 8_000

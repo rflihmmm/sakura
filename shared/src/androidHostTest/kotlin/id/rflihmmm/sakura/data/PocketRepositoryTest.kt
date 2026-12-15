@@ -210,11 +210,13 @@ class PocketRepositoryTest {
 
     @Test
     fun parsesFrankfurterJsonAndFormatsCurrencies() {
-        val json = """{"amount":1.0,"base":"IDR","date":"2026-12-14","rates":{"USD":0.0000625}}"""
-        val quote = parseFrankfurterResponse(json, "IDR", "USD")
+        assertEquals("https://api.frankfurter.dev/v2/rate/idr/usd", frankfurterRateUrl("IDR", "USD"))
+
+        val v2Json = """{"date":"2026-12-11","base":"IDR","quote":"USD","rate":0.0000625}"""
+        val quote = parseFrankfurterResponse(v2Json, "IDR", "USD")
         assertNotNull(quote)
         assertEquals(0.0000625, quote.rate)
-        assertEquals("2026-12-14", quote.date)
+        assertEquals("2026-12-11", quote.date)
         assertEquals(100L, convertCurrencyAmount(1_600_000L, quote.rate))
 
         assertEquals("Rp 14.850.000", SakuraCurrencyFormatter.format(14_850_000L, "IDR"))

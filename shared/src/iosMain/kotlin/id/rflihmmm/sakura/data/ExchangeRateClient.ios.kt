@@ -18,7 +18,7 @@ private class IosFrankfurterExchangeRateClient : ExchangeRateClient {
             return Result.success(ExchangeRateQuote(from = normFrom, to = normTo, rate = 1.0))
         }
 
-        val url = NSURL.URLWithString("https://api.frankfurter.app/latest?from=$normFrom&to=$normTo")
+        val url = NSURL.URLWithString(frankfurterRateUrl(normFrom, normTo))
             ?: return Result.failure(IllegalArgumentException("Invalid Frankfurter URL"))
 
         return suspendCancellableCoroutine { cont ->

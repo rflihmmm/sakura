@@ -15,15 +15,27 @@ interface ExchangeRateClient {
 
 expect fun createFrankfurterExchangeRateClient(): ExchangeRateClient
 
+fun frankfurterRateUrl(from: String, to: String): String {
+    val base = from.trim().lowercase()
+    val quote = to.trim().lowercase()
+    return "https://api.frankfurter.dev/v2/rate/$base/$quote"
+}
+
 fun parseFrankfurterResponse(
     json: String,
     from: String,
     to: String,
 ): ExchangeRateQuote? {
     val upperTo = to.trim().uppercase()
-    val rateRegex = Regex(""""$upperTo"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)""")
-    val rateMatch = rateRegex.find(json) ?: return null
-    val rate = rateMatch.groupValues[1].toDoubleOrNull() ?: return null
+    // Frankfurter v2: {"date":"2026-12-11","base":"EUR","quote":"USD","rate":1.082}
+    val v2RateRegex = Regex(""""rate"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)""")
+    // Fallback v1: {"rates":{"USD":1.082}}
+    val v1RateRegex = Regex(""""$upperTo"\s*:\s*([0-9]+(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?)""")
+
+    val rateStr = v2RateRegex.find(json)?.groupValues?.getOrNull(1)
+        ?: v1RateRegex.find(json)?.groupValues?.getOrNull(1)
+        ?: return null
+    val rate = rateStr.toDoubleOrNull() ?: return null
     if (rate <= 0.0) return null
 
     val dateRegex = Regex(""""date"\s*:\s*"([^"]+)"""")
