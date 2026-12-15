@@ -207,16 +207,31 @@ fun ActivityScreen(
                     Spacer(modifier = Modifier.height(12.dp))
 
                     // Weekday headers (Mon..Sun)
-                    Row(modifier = Modifier.fillMaxWidth()) {
-                        strings.activityWeekdays.forEach { dayName ->
-                            Text(
-                                text = dayName,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier.weight(1f),
-                            )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainer,
+                        shape = CircleShape,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 6.dp),
+                        ) {
+                            strings.activityWeekdays.forEachIndexed { index, dayName ->
+                                val isWeekend = index >= 5
+                                Text(
+                                    text = dayName,
+                                    fontSize = 11.sp,
+                                    fontWeight = if (isWeekend) FontWeight.Bold else FontWeight.SemiBold,
+                                    color = if (isWeekend) {
+                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.weight(1f),
+                                )
+                            }
                         }
                     }
 
@@ -462,44 +477,45 @@ private fun MonthPillNavigator(
 ) {
     val monthName = strings.activityMonthsShort.getOrElse(yearMonth.month - 1) { yearMonth.month.toString() }
     Surface(
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
         shape = CircleShape,
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onPrevious),
                 contentAlignment = Alignment.Center,
             ) {
-                MaterialSymbol.Filled.Rounded(
+                MaterialSymbol.Outlined.Rounded(
                     icon = MaterialSymbols.CHEVRON_LEFT,
                     size = 18.dp,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
             Text(
                 text = "$monthName ${yearMonth.year}",
-                fontSize = 12.sp,
+                style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.padding(horizontal = 8.dp),
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                modifier = Modifier.padding(horizontal = 4.dp),
             )
             Box(
                 modifier = Modifier
-                    .size(26.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .clickable(onClick = onNext),
                 contentAlignment = Alignment.Center,
             ) {
-                MaterialSymbol.Filled.Rounded(
+                MaterialSymbol.Outlined.Rounded(
                     icon = MaterialSymbols.CHEVRON_RIGHT,
                     size = 18.dp,
-                    tint = MaterialTheme.colorScheme.onSurface,
+                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
                 )
             }
         }
@@ -635,7 +651,7 @@ private fun CalendarMonthGrid(
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         cells.chunked(7).forEach { week ->
             Row(modifier = Modifier.fillMaxWidth()) {
-                week.forEach { date ->
+                week.forEachIndexed { colIndex, date ->
                     if (date == null) {
                         Spacer(
                             modifier = Modifier
@@ -643,25 +659,35 @@ private fun CalendarMonthGrid(
                                 .aspectRatio(1.05f),
                         )
                     } else {
+                        val isWeekend = colIndex >= 5
                         val isToday = date == today
                         val isSelected = date == selectedDate
                         val dayTxs = transactionsByDate[date].orEmpty()
                         val hasExpense = dayTxs.any { it.type == TransactionType.EXPENSE }
                         val hasIncome = dayTxs.any { it.type == TransactionType.INCOME }
                         val hasTransfer = dayTxs.any { it.type == TransactionType.TRANSFER }
+                        val dayIncome = dayTxs.filter { it.type == TransactionType.INCOME }.sumOf { it.amount }
+                        val dayExpense = dayTxs.filter { it.type == TransactionType.EXPENSE }.sumOf { it.amount }
+                        val cellShape = RoundedCornerShape(14.dp)
 
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .aspectRatio(1.05f)
                                 .padding(2.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(cellShape)
                                 .then(
                                     when {
                                         isSelected -> Modifier.background(MaterialTheme.colorScheme.primary)
                                         isToday -> Modifier
-                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f))
-                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(12.dp))
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f))
+                                            .border(1.5.dp, MaterialTheme.colorScheme.primary, cellShape)
+                                        dayTxs.isNotEmpty() && dayIncome > dayExpense -> Modifier
+                                            .background(MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f))
+                                        dayTxs.isNotEmpty() && hasExpense -> Modifier
+                                            .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f))
+                                        dayTxs.isNotEmpty() && hasTransfer -> Modifier
+                                            .background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.45f))
                                         else -> Modifier
                                     },
                                 )
@@ -679,40 +705,56 @@ private fun CalendarMonthGrid(
                                     color = when {
                                         isSelected -> MaterialTheme.colorScheme.onPrimary
                                         isToday -> MaterialTheme.colorScheme.primary
+                                        isWeekend -> MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
                                         else -> MaterialTheme.colorScheme.onSurface
                                     },
                                 )
 
                                 if (hasExpense || hasIncome || hasTransfer) {
-                                    Spacer(modifier = Modifier.height(2.dp))
+                                    Spacer(modifier = Modifier.height(3.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                                         if (hasExpense) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(4.dp)
+                                                    .width(if (hasIncome) 7.dp else 12.dp)
+                                                    .height(3.dp)
                                                     .clip(CircleShape)
                                                     .background(
-                                                        if (isSelected) Color.White else MaterialTheme.colorScheme.error,
+                                                        if (isSelected) {
+                                                            MaterialTheme.colorScheme.onPrimary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.error
+                                                        },
                                                     ),
                                             )
                                         }
                                         if (hasIncome) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(4.dp)
+                                                    .width(if (hasExpense) 7.dp else 12.dp)
+                                                    .height(3.dp)
                                                     .clip(CircleShape)
                                                     .background(
-                                                        if (isSelected) Color.White else MaterialTheme.colorScheme.tertiary,
+                                                        if (isSelected) {
+                                                            MaterialTheme.colorScheme.onPrimary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.tertiary
+                                                        },
                                                     ),
                                             )
                                         }
                                         if (hasTransfer && !hasExpense && !hasIncome) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(4.dp)
+                                                    .width(12.dp)
+                                                    .height(3.dp)
                                                     .clip(CircleShape)
                                                     .background(
-                                                        if (isSelected) Color.White else MaterialTheme.colorScheme.secondary,
+                                                        if (isSelected) {
+                                                            MaterialTheme.colorScheme.onPrimary
+                                                        } else {
+                                                            MaterialTheme.colorScheme.secondary
+                                                        },
                                                     ),
                                             )
                                         }
@@ -765,10 +807,25 @@ private fun SelectedDaySummaryBar(
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
 
+    val containerColor = when {
+        primaryNet > 0L -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
+        primaryNet < 0L -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.38f)
+        else -> MaterialTheme.colorScheme.surfaceContainer
+    }
+    val pillContainerColor = when {
+        primaryNet > 0L -> MaterialTheme.colorScheme.tertiaryContainer
+        primaryNet < 0L -> MaterialTheme.colorScheme.errorContainer
+        else -> MaterialTheme.colorScheme.surface
+    }
+    val pillContentColor = when {
+        primaryNet > 0L -> MaterialTheme.colorScheme.onTertiaryContainer
+        primaryNet < 0L -> MaterialTheme.colorScheme.onErrorContainer
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+
     Surface(
-        color = MaterialTheme.colorScheme.surface,
+        color = containerColor,
         shape = RoundedCornerShape(16.dp),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)),
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(
@@ -788,14 +845,21 @@ private fun SelectedDaySummaryBar(
                     ),
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = MaterialTheme.colorScheme.onSurface,
                 )
-                Text(
-                    text = netText,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = netColor,
-                )
+                Surface(
+                    color = pillContainerColor,
+                    contentColor = pillContentColor,
+                    shape = CircleShape,
+                ) {
+                    Text(
+                        text = netText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = pillContentColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                    )
+                }
             }
 
             if (valasNets.isNotEmpty()) {
