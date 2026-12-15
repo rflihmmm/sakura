@@ -23,6 +23,17 @@ enum class SakuraCurrency(val code: String, val displayLabel: String, val fullNa
     }
 }
 
+enum class SummaryNumberFormat(val key: String, val displayLabel: String) {
+    RB_JT_M("rb_jt_m", "rb / jt / M"),
+    K_M_B("k_m_b", "K / M / B");
+
+    companion object {
+        fun fromKey(key: String?): SummaryNumberFormat {
+            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: RB_JT_M
+        }
+    }
+}
+
 data class SakuraPreferences(
     val userName: String = "Rafli",
     val themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
@@ -30,6 +41,7 @@ data class SakuraPreferences(
     val appIconVariant: AppIconVariant = AppIconVariant.PINK,
     val language: AppLanguage = AppLanguage.EN,
     val currency: SakuraCurrency = SakuraCurrency.IDR,
+    val summaryNumberFormat: SummaryNumberFormat = SummaryNumberFormat.RB_JT_M,
     val reminderEnabled: Boolean = true,
     val reminderTime: String = "20:00",
 )
@@ -58,6 +70,7 @@ class PreferencesRepository(
             appIconVariant = AppIconVariant.fromKey(map[PreferenceKeys.APP_ICON_VARIANT]),
             language = AppLanguage.fromCode(map[PreferenceKeys.LANGUAGE]),
             currency = SakuraCurrency.fromCode(map[PreferenceKeys.CURRENCY_CODE]),
+            summaryNumberFormat = SummaryNumberFormat.fromKey(map[PreferenceKeys.SUMMARY_NUMBER_FORMAT]),
             reminderEnabled = map[PreferenceKeys.REMINDER_ENABLED] != "false",
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
         )
@@ -100,6 +113,11 @@ class PreferencesRepository(
     fun setCurrency(currency: SakuraCurrency) {
         persist(PreferenceKeys.CURRENCY_CODE, currency.code)
         _state.update { it.copy(currency = currency) }
+    }
+
+    fun setSummaryNumberFormat(format: SummaryNumberFormat) {
+        persist(PreferenceKeys.SUMMARY_NUMBER_FORMAT, format.key)
+        _state.update { it.copy(summaryNumberFormat = format) }
     }
 
     fun setReminderEnabled(enabled: Boolean) {

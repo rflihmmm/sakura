@@ -17,6 +17,7 @@ object PreferenceKeys {
     const val BIOMETRIC_ENABLED: String = "biometric_enabled"
     const val LANGUAGE: String = "language"
     const val USER_NAME: String = "user_name"
+    const val SUMMARY_NUMBER_FORMAT: String = "summary_number_format"
 }
 
 object SakuraDatabaseFactory {
@@ -43,6 +44,7 @@ object SakuraDatabaseFactory {
                 PreferenceKeys.BIOMETRIC_ENABLED to "true",
                 PreferenceKeys.LANGUAGE to "en",
                 PreferenceKeys.USER_NAME to "Rafli",
+                PreferenceKeys.SUMMARY_NUMBER_FORMAT to "rb_jt_m",
             )
             defaultPrefs.forEach { (key, value) ->
                 queries.insertPreferenceIfAbsent(

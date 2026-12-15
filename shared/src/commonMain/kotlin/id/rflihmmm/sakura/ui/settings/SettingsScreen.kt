@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraPreferences
+import id.rflihmmm.sakura.data.SummaryNumberFormat
 import id.rflihmmm.sakura.i18n.AppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.platform.AppIconVariant
@@ -74,6 +75,7 @@ fun SettingsScreen(
     onLanguageChange: (AppLanguage) -> Unit,
     onOpenCategories: () -> Unit,
     onCurrencyChange: (SakuraCurrency) -> Unit,
+    onSummaryNumberFormatChange: (SummaryNumberFormat) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -188,6 +190,14 @@ fun SettingsScreen(
                         pillContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         pillContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                         onClick = { showCurrencyDialog = true },
+                    )
+                    SakuraRowDivider()
+                    SakuraDropdownRow(
+                        label = strings.settingsSummaryFormat,
+                        options = SummaryNumberFormat.entries,
+                        selectedOption = preferences.summaryNumberFormat,
+                        optionLabel = { it.displayLabel },
+                        onSelectOption = onSummaryNumberFormatChange,
                     )
                 }
             }

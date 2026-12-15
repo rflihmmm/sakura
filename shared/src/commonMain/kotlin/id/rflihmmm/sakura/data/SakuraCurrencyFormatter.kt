@@ -1,6 +1,7 @@
 package id.rflihmmm.sakura.data
 
 import kotlin.math.abs
+import kotlin.math.roundToLong
 
 data class ValasCurrencyOption(
     val code: String,
@@ -26,7 +27,51 @@ object SakuraCurrencyFormatter {
         val absDigits = abs(amount).toString()
         val separator = if (code == "IDR") '.' else ','
         val grouped = groupThousands(absDigits, separator)
-        val prefix = when (code) {
+        val prefix = currencyPrefix(code)
+        return if (isNegative) "-$prefix$grouped" else "$prefix$grouped"
+    }
+
+    fun formatCompact(
+        amount: Long,
+        currencyCode: String,
+        summaryFormat: SummaryNumberFormat = SummaryNumberFormat.RB_JT_M,
+    ): String {
+        val code = currencyCode.trim().uppercase()
+        val absAmount = abs(amount)
+        if (absAmount < 1_000L) return format(amount, code)
+
+        val isIndonesianStyle = summaryFormat == SummaryNumberFormat.RB_JT_M
+        val (divisor, suffix) = when {
+            absAmount >= 1_000_000_000_000L -> 1_000_000_000_000L to "T"
+            absAmount >= 1_000_000_000L -> 1_000_000_000L to if (isIndonesianStyle) "M" else "B"
+            absAmount >= 1_000_000L -> 1_000_000L to if (isIndonesianStyle) "jt" else "M"
+            else -> 1_000L to if (isIndonesianStyle) "rb" else "K"
+        }
+
+        val scaledHundredths = ((absAmount.toDouble() / divisor.toDouble()) * 100.0).roundToLong()
+        val whole = scaledHundredths / 100L
+        val frac = (scaledHundredths % 100L).toInt()
+        val decimalSep = if (code == "IDR") ',' else '.'
+        val formattedNumber = when {
+            frac == 0 -> whole.toString()
+            frac % 10 == 0 -> "$whole$decimalSep${frac / 10}"
+            else -> "$whole$decimalSep${frac.toString().padStart(2, '0')}"
+        }
+        val prefix = currencyPrefix(code)
+        val sign = if (amount < 0L) "-" else ""
+        return "$sign$prefix$formattedNumber$suffix"
+    }
+
+    fun formatSummary(
+        amount: Long,
+        currencyCode: String,
+        summaryFormat: SummaryNumberFormat,
+    ): String {
+        return formatCompact(amount, currencyCode, summaryFormat)
+    }
+
+    private fun currencyPrefix(code: String): String {
+        return when (code) {
             "IDR" -> "Rp "
             "USD" -> "$"
             "SGD" -> "S$"
@@ -37,11 +82,6 @@ object SakuraCurrencyFormatter {
             "MYR" -> "RM "
             else -> "$code "
         }
-        return if (isNegative) "-$prefix$grouped" else "$prefix$grouped"
-    }
-
-    fun formatCompact(amount: Long, currencyCode: String): String {
-        return format(amount, currencyCode)
     }
 
     private fun groupThousands(digits: String, separator: Char): String {

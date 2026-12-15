@@ -53,6 +53,7 @@ import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
+import id.rflihmmm.sakura.ui.analytics.AnalyticsScreen
 import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
@@ -188,6 +189,7 @@ fun App(
                                 onLanguageChange = preferencesRepository::setLanguage,
                                 onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
                                 onCurrencyChange = preferencesRepository::setCurrency,
+                                onSummaryNumberFormatChange = preferencesRepository::setSummaryNumberFormat,
                                 onReminderEnabledChange = preferencesRepository::setReminderEnabled,
                                 onReminderTimeChange = preferencesRepository::setReminderTime,
                             )
@@ -328,6 +330,17 @@ fun App(
                                                 onArchivePocket = pocketRepository::archivePocket,
                                                 onRestorePocket = pocketRepository::restorePocket,
                                                 onTransferBalance = pocketRepository::transferBetweenPockets,
+                                            )
+                                        }
+
+                                        SakuraDestination.ANALYTICS -> {
+                                            AnalyticsScreen(
+                                                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                                categories = categories,
+                                                transactionsForMonth = transactionRepository::transactionsForMonth,
+                                                mutationTick = txMutationTick,
+                                                primaryCurrency = preferences.currency,
+                                                summaryNumberFormat = preferences.summaryNumberFormat,
                                             )
                                         }
 
