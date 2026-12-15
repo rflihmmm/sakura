@@ -1,5 +1,17 @@
 package id.rflihmmm.sakura
 
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
@@ -39,6 +51,7 @@ import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.platform.AppIconController
+import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
 import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
@@ -109,173 +122,238 @@ fun App(
             var activitySelectedDate by remember { mutableStateOf(SakuraDateTime.today()) }
             var txSheetRequest by remember { mutableStateOf<TxSheetRequest?>(null) }
 
+            SakuraBackHandler(
+                enabled = txSheetRequest != null ||
+                    subRoute != AppSubRoute.NONE ||
+                    selectedDestination != SakuraDestination.HOME,
+            ) {
+                when {
+                    txSheetRequest != null -> txSheetRequest = null
+                    subRoute == AppSubRoute.CATEGORIES -> subRoute = AppSubRoute.SETTINGS
+                    subRoute == AppSubRoute.SETTINGS -> subRoute = AppSubRoute.NONE
+                    selectedDestination != SakuraDestination.HOME -> selectedDestination = SakuraDestination.HOME
+                }
+            }
+
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .background(MaterialTheme.colorScheme.surface),
             ) {
-                when (subRoute) {
-                    AppSubRoute.SETTINGS -> {
-                        SettingsScreen(
-                            preferences = preferences,
-                            isDarkMode = effectiveDarkMode,
-                            onBackClick = { subRoute = AppSubRoute.NONE },
-                            onUserNameChange = preferencesRepository::setUserName,
-                            onThemeColorChange = preferencesRepository::setThemeColor,
-                            onDarkModeChange = preferencesRepository::setDarkMode,
-                            onAppIconChange = { variant ->
-                                preferencesRepository.setAppIconVariant(variant)
-                                appIconController?.setAppIcon(variant, restartApp = true)
-                            },
-                            onLanguageChange = preferencesRepository::setLanguage,
-                            onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
-                            onCurrencyChange = preferencesRepository::setCurrency,
-                            onReminderEnabledChange = preferencesRepository::setReminderEnabled,
-                            onReminderTimeChange = preferencesRepository::setReminderTime,
-                        )
-                    }
-
-                    AppSubRoute.CATEGORIES -> {
-                        CategoriesScreen(
-                            categories = categories,
-                            onBackClick = { subRoute = AppSubRoute.SETTINGS },
-                            onCreateCategory = categoryRepository::createCategory,
-                            onUpdateCategory = categoryRepository::updateCategory,
-                            onArchiveCategory = categoryRepository::archiveCategory,
-                            onRestoreCategory = categoryRepository::restoreCategory,
-                        )
-                    }
-
-                    AppSubRoute.NONE -> {
-                        Scaffold(
-                            containerColor = MaterialTheme.colorScheme.surface,
-                            bottomBar = {
-                                SakuraBottomNavBar(
-                                    selectedDestination = selectedDestination,
-                                    onSelectDestination = { selectedDestination = it },
+                AnimatedContent(
+                    targetState = subRoute,
+                    transitionSpec = {
+                        val isForward = targetState.ordinal > initialState.ordinal
+                        if (isForward) {
+                            (
+                                slideInHorizontally(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { it / 3 },
+                                ) + fadeIn(tween(240))
+                                ) togetherWith (
+                                slideOutHorizontally(
+                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { -it / 6 },
+                                ) + fadeOut(tween(180))
                                 )
-                            },
-                            floatingActionButton = {
-                                if (selectedDestination == SakuraDestination.HOME ||
-                                    selectedDestination == SakuraDestination.HISTORY ||
-                                    selectedDestination == SakuraDestination.POCKETS
-                                ) {
-                                    ExtendedFloatingActionButton(
-                                        onClick = {
-                                            when (selectedDestination) {
-                                                SakuraDestination.POCKETS -> showCreatePocketSheet = true
-                                                SakuraDestination.HISTORY -> {
-                                                    txSheetRequest = TxSheetRequest(initialDate = activitySelectedDate)
-                                                }
-                                                else -> {
-                                                    txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
-                                                }
-                                            }
-                                        },
-                                        shape = CircleShape,
-                                        containerColor = MaterialTheme.colorScheme.primary,
-                                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                                        icon = {
-                                            MaterialSymbol.Filled.Rounded(
-                                                icon = MaterialSymbols.ADD,
-                                                weight = FontWeight.Bold,
-                                                size = 20.dp,
-                                                tint = MaterialTheme.colorScheme.onPrimary,
-                                            )
-                                        },
-                                        text = {
-                                            Text(
-                                                text = if (selectedDestination == SakuraDestination.POCKETS) {
-                                                    strings.pocketsAddButton
-                                                } else {
-                                                    strings.actionRecord
-                                                },
-                                                fontWeight = FontWeight.Bold,
-                                            )
-                                        },
-                                    )
-                                }
-                            },
-                        ) { innerPadding ->
-                            when (selectedDestination) {
-                                SakuraDestination.HOME -> {
-                                    HomeScreen(
-                                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                                        userName = preferences.userName,
-                                        pocketItems = pockets,
-                                        recentTransactions = recentTransactions,
-                                        primaryCurrency = preferences.currency,
-                                        onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
-                                        onQuickAddClick = {
-                                            txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
-                                        },
-                                        onMovePocketClick = { selectedDestination = SakuraDestination.POCKETS },
-                                        onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
-                                        onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
-                                        onTransactionClick = { tx ->
-                                            txSheetRequest = TxSheetRequest(
-                                                initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
-                                                editing = tx,
-                                            )
-                                        },
-                                    )
-                                }
+                        } else {
+                            (
+                                slideInHorizontally(
+                                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                                    initialOffsetX = { -it / 6 },
+                                ) + fadeIn(tween(240))
+                                ) togetherWith (
+                                slideOutHorizontally(
+                                    animationSpec = tween(260, easing = FastOutSlowInEasing),
+                                    targetOffsetX = { it / 3 },
+                                ) + fadeOut(tween(180))
+                                )
+                        } using SizeTransform(clip = false)
+                    },
+                    label = "sub_route_transition",
+                ) { currentSubRoute ->
+                    when (currentSubRoute) {
+                        AppSubRoute.SETTINGS -> {
+                            SettingsScreen(
+                                preferences = preferences,
+                                isDarkMode = effectiveDarkMode,
+                                onBackClick = { subRoute = AppSubRoute.NONE },
+                                onUserNameChange = preferencesRepository::setUserName,
+                                onThemeColorChange = preferencesRepository::setThemeColor,
+                                onDarkModeChange = preferencesRepository::setDarkMode,
+                                onAppIconChange = { variant ->
+                                    preferencesRepository.setAppIconVariant(variant)
+                                    appIconController?.setAppIcon(variant, restartApp = true)
+                                },
+                                onLanguageChange = preferencesRepository::setLanguage,
+                                onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
+                                onCurrencyChange = preferencesRepository::setCurrency,
+                                onReminderEnabledChange = preferencesRepository::setReminderEnabled,
+                                onReminderTimeChange = preferencesRepository::setReminderTime,
+                            )
+                        }
 
-                                SakuraDestination.HISTORY -> {
-                                    ActivityScreen(
-                                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                                        selectedDate = activitySelectedDate,
-                                        onSelectedDateChange = { activitySelectedDate = it },
-                                        categories = categories,
-                                        pockets = pockets,
-                                        transactionsForMonth = transactionRepository::transactionsForMonth,
-                                        transactionsInDateRange = transactionRepository::transactionsInDateRange,
-                                        mutationTick = txMutationTick,
-                                        primaryCurrency = preferences.currency,
-                                        onTransactionClick = { tx ->
-                                            txSheetRequest = TxSheetRequest(
-                                                initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
-                                                editing = tx,
-                                            )
-                                        },
-                                    )
-                                }
+                        AppSubRoute.CATEGORIES -> {
+                            CategoriesScreen(
+                                categories = categories,
+                                onBackClick = { subRoute = AppSubRoute.SETTINGS },
+                                onCreateCategory = categoryRepository::createCategory,
+                                onUpdateCategory = categoryRepository::updateCategory,
+                                onArchiveCategory = categoryRepository::archiveCategory,
+                                onRestoreCategory = categoryRepository::restoreCategory,
+                            )
+                        }
 
-                                SakuraDestination.POCKETS -> {
-                                    PocketsScreen(
-                                        modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
-                                        pockets = pockets,
-                                        primaryCurrency = preferences.currency,
-                                        exchangeRateClient = exchangeRateClient,
-                                        showCreateSheet = showCreatePocketSheet,
-                                        onDismissCreateSheet = { showCreatePocketSheet = false },
-                                        onCreatePocket = pocketRepository::createPocket,
-                                        onUpdatePocket = pocketRepository::updatePocket,
-                                        onArchivePocket = pocketRepository::archivePocket,
-                                        onRestorePocket = pocketRepository::restorePocket,
-                                        onTransferBalance = pocketRepository::transferBetweenPockets,
+                        AppSubRoute.NONE -> {
+                            Scaffold(
+                                containerColor = MaterialTheme.colorScheme.surface,
+                                bottomBar = {
+                                    SakuraBottomNavBar(
+                                        selectedDestination = selectedDestination,
+                                        onSelectDestination = { selectedDestination = it },
                                     )
-                                }
-
-                                else -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(innerPadding),
-                                        contentAlignment = Alignment.Center,
+                                },
+                                floatingActionButton = {
+                                    val showFab = selectedDestination == SakuraDestination.HOME ||
+                                        selectedDestination == SakuraDestination.HISTORY ||
+                                        selectedDestination == SakuraDestination.POCKETS
+                                    AnimatedVisibility(
+                                        visible = showFab,
+                                        enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.85f, animationSpec = tween(180)),
+                                        exit = fadeOut(tween(140)) + scaleOut(targetScale = 0.85f, animationSpec = tween(140)),
                                     ) {
-                                        Text(
-                                            text = selectedDestination.localizedLabel(),
-                                            style = MaterialTheme.typography.headlineMedium,
-                                            fontWeight = FontWeight.Bold,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                        ExtendedFloatingActionButton(
+                                            onClick = {
+                                                when (selectedDestination) {
+                                                    SakuraDestination.POCKETS -> showCreatePocketSheet = true
+                                                    SakuraDestination.HISTORY -> {
+                                                        txSheetRequest = TxSheetRequest(initialDate = activitySelectedDate)
+                                                    }
+                                                    else -> {
+                                                        txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
+                                                    }
+                                                }
+                                            },
+                                            shape = CircleShape,
+                                            containerColor = MaterialTheme.colorScheme.primary,
+                                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            icon = {
+                                                MaterialSymbol.Filled.Rounded(
+                                                    icon = MaterialSymbols.ADD,
+                                                    weight = FontWeight.Bold,
+                                                    size = 20.dp,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                )
+                                            },
+                                            text = {
+                                                Text(
+                                                    text = if (selectedDestination == SakuraDestination.POCKETS) {
+                                                        strings.pocketsAddButton
+                                                    } else {
+                                                        strings.actionRecord
+                                                    },
+                                                    fontWeight = FontWeight.Bold,
+                                                )
+                                            },
                                         )
+                                    }
+                                },
+                            ) { innerPadding ->
+                                AnimatedContent(
+                                    targetState = selectedDestination,
+                                    transitionSpec = {
+                                        (
+                                            fadeIn(tween(200)) + scaleIn(
+                                                initialScale = 0.98f,
+                                                animationSpec = tween(200),
+                                            )
+                                            ) togetherWith fadeOut(tween(150)) using SizeTransform(clip = false)
+                                    },
+                                    label = "bottom_tab_transition",
+                                ) { destination ->
+                                    when (destination) {
+                                        SakuraDestination.HOME -> {
+                                            HomeScreen(
+                                                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                                userName = preferences.userName,
+                                                pocketItems = pockets,
+                                                recentTransactions = recentTransactions,
+                                                primaryCurrency = preferences.currency,
+                                                onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
+                                                onQuickAddClick = {
+                                                    txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
+                                                },
+                                                onMovePocketClick = { selectedDestination = SakuraDestination.POCKETS },
+                                                onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
+                                                onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
+                                                onTransactionClick = { tx ->
+                                                    txSheetRequest = TxSheetRequest(
+                                                        initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
+                                                        editing = tx,
+                                                    )
+                                                },
+                                            )
+                                        }
+
+                                        SakuraDestination.HISTORY -> {
+                                            ActivityScreen(
+                                                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                                selectedDate = activitySelectedDate,
+                                                onSelectedDateChange = { activitySelectedDate = it },
+                                                categories = categories,
+                                                pockets = pockets,
+                                                transactionsForMonth = transactionRepository::transactionsForMonth,
+                                                transactionsInDateRange = transactionRepository::transactionsInDateRange,
+                                                mutationTick = txMutationTick,
+                                                primaryCurrency = preferences.currency,
+                                                onTransactionClick = { tx ->
+                                                    txSheetRequest = TxSheetRequest(
+                                                        initialDate = SakuraDateTime.epochMillisToLocalDate(tx.occurredAt),
+                                                        editing = tx,
+                                                    )
+                                                },
+                                            )
+                                        }
+
+                                        SakuraDestination.POCKETS -> {
+                                            PocketsScreen(
+                                                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                                pockets = pockets,
+                                                primaryCurrency = preferences.currency,
+                                                exchangeRateClient = exchangeRateClient,
+                                                showCreateSheet = showCreatePocketSheet,
+                                                onDismissCreateSheet = { showCreatePocketSheet = false },
+                                                onCreatePocket = pocketRepository::createPocket,
+                                                onUpdatePocket = pocketRepository::updatePocket,
+                                                onArchivePocket = pocketRepository::archivePocket,
+                                                onRestorePocket = pocketRepository::restorePocket,
+                                                onTransferBalance = pocketRepository::transferBetweenPockets,
+                                            )
+                                        }
+
+                                        else -> {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxSize()
+                                                    .padding(innerPadding),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = destination.localizedLabel(),
+                                                    style = MaterialTheme.typography.headlineMedium,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
+                    }
+                }
 
-                        val activeTxSheet = txSheetRequest
+                val activeTxSheet = txSheetRequest
                         if (activeTxSheet != null) {
                             RecordTransactionSheet(
                                 categories = categories,
@@ -314,8 +392,6 @@ fun App(
                                 onDelete = transactionRepository::deleteTransaction,
                             )
                         }
-                    }
-                }
             }
         }
     }
