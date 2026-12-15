@@ -217,6 +217,27 @@ data class SakuraStrings(
     val analyticsEmptySubtitle: String,
     val analyticsValasNotePrefix: String,
     val analyticsTapSliceHint: String,
+    val budgetsTitle: String,
+    val budgetsSpentThisMonth: String,
+    val budgetsOfLimit: (String, Int) -> String,
+    val budgetsRemainingSafe: (String, Int?) -> String,
+    val budgetsOverLimitNote: (String) -> String,
+    val budgetsByCategory: String,
+    val budgetsAddAction: String,
+    val budgetsEmptyTitle: String,
+    val budgetsEmptySubtitle: String,
+    val budgetsCopyFromPrev: (String) -> String,
+    val budgetsSheetAddTitle: String,
+    val budgetsSheetEditTitle: String,
+    val budgetsSelectCategory: String,
+    val budgetsAllCategoriesBudgeted: String,
+    val budgetsLimitAmountLabel: String,
+    val budgetsThresholdLabel: String,
+    val budgetsSubCategoryBreakdown: String,
+    val budgetsSaveAction: String,
+    val budgetsDeleteAction: String,
+    val budgetsErrorInvalidLimit: String,
+    val budgetsErrorSelectCategory: String,
 )
 
 private val EnglishStrings = SakuraStrings(
@@ -434,6 +455,33 @@ private val EnglishStrings = SakuraStrings(
     analyticsEmptySubtitle = "Record income or expenses to see your category breakdown and monthly trends.",
     analyticsValasNotePrefix = "Foreign pockets",
     analyticsTapSliceHint = "Tap a slice or row to inspect",
+    budgetsTitle = "Budgets",
+    budgetsSpentThisMonth = "Total Spent This Month",
+    budgetsOfLimit = { limit, pct -> "of $limit limit ($pct%)" },
+    budgetsRemainingSafe = { remaining, daysLeft ->
+        if (daysLeft != null) {
+            "$remaining left • $daysLeft days remaining"
+        } else {
+            "$remaining remaining"
+        }
+    },
+    budgetsOverLimitNote = { over -> "Over budget by $over" },
+    budgetsByCategory = "Category Budgets",
+    budgetsAddAction = "+ Add",
+    budgetsEmptyTitle = "No budgets for this month",
+    budgetsEmptySubtitle = "Set monthly spending limits for your expense categories to stay on track.",
+    budgetsCopyFromPrev = { prevLabel -> "Copy from $prevLabel" },
+    budgetsSheetAddTitle = "Budget",
+    budgetsSheetEditTitle = "Edit Budget",
+    budgetsSelectCategory = "Expense Category",
+    budgetsAllCategoriesBudgeted = "All expense categories already have a budget for this month.",
+    budgetsLimitAmountLabel = "Monthly Limit",
+    budgetsThresholdLabel = "Warning Threshold",
+    budgetsSubCategoryBreakdown = "Sub-category spending",
+    budgetsSaveAction = "Save Budget",
+    budgetsDeleteAction = "Delete",
+    budgetsErrorInvalidLimit = "Enter a limit amount greater than 0.",
+    budgetsErrorSelectCategory = "Please select an expense category.",
 )
 
 private val IndonesianStrings = SakuraStrings(
@@ -645,6 +693,33 @@ private val IndonesianStrings = SakuraStrings(
     analyticsEmptySubtitle = "Catat pemasukan atau pengeluaran untuk melihat rincian kategori dan tren bulanan.",
     analyticsValasNotePrefix = "Saku valas",
     analyticsTapSliceHint = "Ketuk irisan atau baris untuk rincian",
+    budgetsTitle = "Rancangan",
+    budgetsSpentThisMonth = "Total Terpakai Bulan Ini",
+    budgetsOfLimit = { limit, pct -> "dari batas $limit ($pct%)" },
+    budgetsRemainingSafe = { remaining, daysLeft ->
+        if (daysLeft != null) {
+            "Sisa $remaining • $daysLeft hari ke depan"
+        } else {
+            "Sisa $remaining"
+        }
+    },
+    budgetsOverLimitNote = { over -> "Melebihi batas $over" },
+    budgetsByCategory = "Anggaran per Kategori",
+    budgetsAddAction = "+ Tambah",
+    budgetsEmptyTitle = "Belum ada anggaran bulan ini",
+    budgetsEmptySubtitle = "Atur batas pengeluaran bulanan per kategori agar keuangan tetap terkendali.",
+    budgetsCopyFromPrev = { prevLabel -> "Salin dari $prevLabel" },
+    budgetsSheetAddTitle = "Tambah Anggaran",
+    budgetsSheetEditTitle = "Ubah Anggaran",
+    budgetsSelectCategory = "Kategori Pengeluaran",
+    budgetsAllCategoriesBudgeted = "Semua kategori pengeluaran sudah memiliki anggaran di bulan ini.",
+    budgetsLimitAmountLabel = "Batas Bulanan",
+    budgetsThresholdLabel = "Ambang Peringatan",
+    budgetsSubCategoryBreakdown = "Rincian sub-kategori",
+    budgetsSaveAction = "Simpan Anggaran",
+    budgetsDeleteAction = "Hapus",
+    budgetsErrorInvalidLimit = "Masukkan batas anggaran lebih dari 0.",
+    budgetsErrorSelectCategory = "Pilih kategori pengeluaran terlebih dahulu.",
 )
 
 @Composable

@@ -226,7 +226,6 @@ fun AnalyticsScreen(
                 } else {
                     strings.analyticsIncomeByCategory
                 },
-                monthLabel = monthLabel,
                 totalAmount = activeTotal,
                 slices = activeSlices,
                 selectedSliceKey = selectedSliceKey,
@@ -241,30 +240,17 @@ fun AnalyticsScreen(
 
         if (activeBreakdown.isNotEmpty()) {
             item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = if (selectedType == TransactionType.EXPENSE) {
-                            strings.analyticsTopCategories
-                        } else {
-                            strings.analyticsTopIncomeCategories
-                        },
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    Text(
-                        text = monthLabel,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.secondary,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                }
+                Text(
+                    text = if (selectedType == TransactionType.EXPENSE) {
+                        strings.analyticsTopCategories
+                    } else {
+                        strings.analyticsTopIncomeCategories
+                    },
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
             }
 
             item {
@@ -532,7 +518,6 @@ private fun ValasSummaryStrip(
 @Composable
 private fun AnalyticsDonutChartCard(
     title: String,
-    monthLabel: String,
     totalAmount: Long,
     slices: List<AnalyticsDonutSlice>,
     selectedSliceKey: String?,
@@ -552,34 +537,14 @@ private fun AnalyticsDonutChartCard(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.weight(1f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                Surface(
-                    shape = CircleShape,
-                    color = MaterialTheme.colorScheme.primaryContainer,
-                ) {
-                    Text(
-                        text = monthLabel,
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onPrimaryContainer,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                    )
-                }
-            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
 
             if (slices.isEmpty() || totalAmount <= 0L) {
                 Column(

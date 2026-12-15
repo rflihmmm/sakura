@@ -270,6 +270,17 @@ UPDATE budgets
 SET limit_amount = ?, alert_threshold_pct = ?, updated_at = ?
 WHERE category_id = ? AND month_key = ?;
 
+deleteBudget:
+DELETE FROM budgets
+WHERE category_id = ? AND month_key = ?;
+
+selectLatestBudgetMonthBefore:
+SELECT month_key
+FROM budgets
+WHERE month_key < ?
+ORDER BY month_key DESC
+LIMIT 1;
+
 -- Preferences queries (key-value)
 selectPreference:
 SELECT pref_value FROM app_preferences WHERE pref_key = ?;

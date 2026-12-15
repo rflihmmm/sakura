@@ -38,6 +38,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
+import id.rflihmmm.sakura.data.BudgetRepository
 import id.rflihmmm.sakura.data.CategoryRepository
 import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
@@ -54,6 +55,7 @@ import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
 import id.rflihmmm.sakura.ui.analytics.AnalyticsScreen
+import id.rflihmmm.sakura.ui.budgets.BudgetsScreen
 import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
@@ -96,6 +98,9 @@ fun App(
     val transactionRepository = remember(database, pocketRepository) {
         TransactionRepository(database, onPocketsMutated = pocketRepository::reload)
     }
+    val budgetRepository = remember(database) {
+        BudgetRepository(database)
+    }
     val exchangeRateClient = remember {
         createFrankfurterExchangeRateClient()
     }
@@ -104,6 +109,7 @@ fun App(
     val pockets by pocketRepository.pockets.collectAsState()
     val recentTransactions by transactionRepository.recentTransactions.collectAsState()
     val txMutationTick by transactionRepository.mutationTick.collectAsState()
+    val budgetMutationTick by budgetRepository.mutationTick.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
 
     CompositionLocalProvider(LocalAppLanguage provides preferences.language) {
@@ -120,6 +126,7 @@ fun App(
             var selectedDestination by remember { mutableStateOf(SakuraDestination.HOME) }
             var subRoute by remember { mutableStateOf(AppSubRoute.NONE) }
             var showCreatePocketSheet by remember { mutableStateOf(false) }
+            var showAddBudgetSheet by remember { mutableStateOf(false) }
             var activitySelectedDate by remember { mutableStateOf(SakuraDateTime.today()) }
             var txSheetRequest by remember { mutableStateOf<TxSheetRequest?>(null) }
 
@@ -218,6 +225,7 @@ fun App(
                                 floatingActionButton = {
                                     val showFab = selectedDestination == SakuraDestination.HOME ||
                                         selectedDestination == SakuraDestination.HISTORY ||
+                                        selectedDestination == SakuraDestination.BUDGETS ||
                                         selectedDestination == SakuraDestination.POCKETS
                                     AnimatedVisibility(
                                         visible = showFab,
@@ -228,6 +236,7 @@ fun App(
                                             onClick = {
                                                 when (selectedDestination) {
                                                     SakuraDestination.POCKETS -> showCreatePocketSheet = true
+                                                    SakuraDestination.BUDGETS -> showAddBudgetSheet = true
                                                     SakuraDestination.HISTORY -> {
                                                         txSheetRequest = TxSheetRequest(initialDate = activitySelectedDate)
                                                     }
@@ -249,10 +258,10 @@ fun App(
                                             },
                                             text = {
                                                 Text(
-                                                    text = if (selectedDestination == SakuraDestination.POCKETS) {
-                                                        strings.pocketsAddButton
-                                                    } else {
-                                                        strings.actionRecord
+                                                    text = when (selectedDestination) {
+                                                        SakuraDestination.POCKETS -> strings.pocketsAddButton
+                                                        SakuraDestination.BUDGETS -> strings.budgetsSheetAddTitle
+                                                        else -> strings.actionRecord
                                                     },
                                                     fontWeight = FontWeight.Bold,
                                                 )
@@ -330,6 +339,24 @@ fun App(
                                                 onArchivePocket = pocketRepository::archivePocket,
                                                 onRestorePocket = pocketRepository::restorePocket,
                                                 onTransferBalance = pocketRepository::transferBetweenPockets,
+                                            )
+                                        }
+
+                                        SakuraDestination.BUDGETS -> {
+                                            BudgetsScreen(
+                                                modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
+                                                categories = categories,
+                                                budgetsForMonth = budgetRepository::budgetsForMonth,
+                                                latestBudgetMonthBefore = budgetRepository::latestBudgetMonthBefore,
+                                                transactionsForMonth = transactionRepository::transactionsForMonth,
+                                                budgetMutationTick = budgetMutationTick,
+                                                txMutationTick = txMutationTick,
+                                                primaryCurrency = preferences.currency,
+                                                showAddSheet = showAddBudgetSheet,
+                                                onDismissAddSheet = { showAddBudgetSheet = false },
+                                                onUpsertBudget = budgetRepository::upsertBudget,
+                                                onDeleteBudget = budgetRepository::deleteBudget,
+                                                onCopyBudgetsFromMonth = budgetRepository::copyBudgetsFromMonth,
                                             )
                                         }
 
