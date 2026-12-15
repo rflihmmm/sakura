@@ -128,6 +128,7 @@ data class SakuraStrings(
     val pocketsArchiveConfirmTitle: String,
     val pocketsArchiveConfirmBody: (String) -> String,
     val pocketsTransferTitle: String,
+    val pocketsTransferUnrecordedHint: String,
     val pocketsTransferFrom: String,
     val pocketsTransferTo: String,
     val pocketsTransferAmount: String,
@@ -324,6 +325,7 @@ private val EnglishStrings = SakuraStrings(
         "Archiving \"$name\" hides it from active wallets. Past transactions remain intact."
     },
     pocketsTransferTitle = "Move Balance",
+    pocketsTransferUnrecordedHint = "Balance moves are not recorded in Activity.",
     pocketsTransferFrom = "From Pocket",
     pocketsTransferTo = "To Pocket",
     pocketsTransferAmount = "Amount",
@@ -520,6 +522,7 @@ private val IndonesianStrings = SakuraStrings(
         "Mengarsipkan \"$name\" menyembunyikannya dari daftar saku aktif. Riwayat transaksi lama tetap aman."
     },
     pocketsTransferTitle = "Pindah Saldo",
+    pocketsTransferUnrecordedHint = "Pemindahan saldo ini tidak tercatat di Aktivitas.",
     pocketsTransferFrom = "Dari Saku",
     pocketsTransferTo = "Ke Saku",
     pocketsTransferAmount = "Nominal",
