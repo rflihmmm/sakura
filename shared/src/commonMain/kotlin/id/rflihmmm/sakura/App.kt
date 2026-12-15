@@ -226,7 +226,10 @@ fun App(
                                         modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                                         selectedDate = activitySelectedDate,
                                         onSelectedDateChange = { activitySelectedDate = it },
+                                        categories = categories,
+                                        pockets = pockets,
                                         transactionsForMonth = transactionRepository::transactionsForMonth,
+                                        transactionsInDateRange = transactionRepository::transactionsInDateRange,
                                         mutationTick = txMutationTick,
                                         primaryCurrency = preferences.currency,
                                         onTransactionClick = { tx ->

@@ -48,6 +48,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
+import id.rflihmmm.sakura.data.ActivityFilter
+import id.rflihmmm.sakura.data.CategoryItem
+import id.rflihmmm.sakura.data.PocketItem
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.SakuraDateTime
@@ -55,9 +58,11 @@ import id.rflihmmm.sakura.data.SimpleDate
 import id.rflihmmm.sakura.data.SimpleYearMonth
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.TransactionType
+import id.rflihmmm.sakura.data.applyActivityFilter
 import id.rflihmmm.sakura.data.daysInMonth
 import id.rflihmmm.sakura.i18n.SakuraStrings
 import id.rflihmmm.sakura.i18n.sakuraStrings
+import id.rflihmmm.sakura.ui.components.ActivityFilterSheet
 import id.rflihmmm.sakura.ui.components.SakuraPillBadge
 import id.rflihmmm.sakura.ui.components.TransactionRowCard
 import id.rflihmmm.sakura.ui.components.formatSimpleDateDayMonth
@@ -71,7 +76,10 @@ private const val PAGER_TOTAL_MONTHS = 2401
 fun ActivityScreen(
     selectedDate: SimpleDate,
     onSelectedDateChange: (SimpleDate) -> Unit,
+    categories: List<CategoryItem>,
+    pockets: List<PocketItem>,
     transactionsForMonth: (year: Int, month: Int) -> List<TransactionItem>,
+    transactionsInDateRange: (dateFrom: SimpleDate?, dateTo: SimpleDate?) -> List<TransactionItem>,
     mutationTick: Long,
     primaryCurrency: SakuraCurrency,
     onTransactionClick: (TransactionItem) -> Unit,
@@ -106,23 +114,24 @@ fun ActivityScreen(
     }
 
     var searchQuery by remember { mutableStateOf("") }
+    var activeFilter by remember { mutableStateOf(ActivityFilter()) }
+    var showFilterSheet by remember { mutableStateOf(false) }
 
-    val monthTransactions = remember(displayedMonth, mutationTick) {
-        transactionsForMonth(displayedMonth.year, displayedMonth.month)
+    val baseTransactions = remember(displayedMonth, activeFilter.dateFrom, activeFilter.dateTo, mutationTick) {
+        if (activeFilter.hasDateRange) {
+            transactionsInDateRange(activeFilter.dateFrom, activeFilter.dateTo)
+        } else {
+            transactionsForMonth(displayedMonth.year, displayedMonth.month)
+        }
     }
 
-    val filteredTransactions = remember(monthTransactions, searchQuery) {
-        val q = searchQuery.trim()
-        if (q.isEmpty()) {
-            monthTransactions
-        } else {
-            monthTransactions.filter { tx ->
-                tx.note.contains(q, ignoreCase = true) ||
-                    (tx.categoryName?.contains(q, ignoreCase = true) == true) ||
-                    tx.pocketName.contains(q, ignoreCase = true) ||
-                    (tx.toPocketName?.contains(q, ignoreCase = true) == true)
-            }
-        }
+    val filteredTransactions = remember(baseTransactions, activeFilter, categories, searchQuery) {
+        applyActivityFilter(
+            transactions = baseTransactions,
+            filter = activeFilter,
+            categories = categories,
+            searchQuery = searchQuery,
+        )
     }
 
     val txByDate = remember(filteredTransactions) {
@@ -130,10 +139,9 @@ fun ActivityScreen(
     }
 
     val selectedDayTransactions = txByDate[selectedDate].orEmpty()
-    val otherDates = remember(txByDate, selectedDate) {
-        txByDate.keys
-            .filter { it != selectedDate }
-            .sortedDescending()
+    val sortedAllDates = remember(txByDate) { txByDate.keys.sortedDescending() }
+    val otherDates = remember(sortedAllDates, selectedDate) {
+        sortedAllDates.filter { it != selectedDate }
     }
 
     LazyColumn(
@@ -248,93 +256,131 @@ fun ActivityScreen(
         }
 
         item(key = "search_bar") {
-            ActivitySearchBar(
-                query = searchQuery,
-                onQueryChange = { searchQuery = it },
-                placeholder = strings.activitySearchPlaceholder,
-            )
-        }
-
-        // Selected Date Section — ALWAYS pinned at the top of the transaction list
-        item(key = "selected_header") {
-            val dateTitle = "${formatSimpleDateShort(selectedDate, strings)} (${strings.activitySelectedSuffix})"
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = dateTitle,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.primary,
+                ActivitySearchBar(
+                    query = searchQuery,
+                    onQueryChange = { searchQuery = it },
+                    placeholder = strings.activitySearchPlaceholder,
+                    modifier = Modifier.weight(1f),
                 )
-                if (selectedDate == today) {
+                FilterIconButton(
+                    hasActiveFilter = activeFilter.isActive,
+                    onClick = { showFilterSheet = true },
+                )
+            }
+        }
+
+        if (activeFilter.isActive) {
+            item(key = "filter_active_banner") {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     SakuraPillBadge(
-                        text = strings.activityTodaySuffix,
+                        text = "${strings.filterActiveLabel} (${filteredTransactions.size})",
                         containerColor = MaterialTheme.colorScheme.primaryContainer,
                         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        onClick = { showFilterSheet = true },
                     )
-                }
-            }
-        }
-
-        if (selectedDayTransactions.isEmpty()) {
-            item(key = "selected_empty") {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(18.dp),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
                     Text(
-                        text = strings.activityNoTxOnSelected,
-                        fontSize = 13.sp,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        text = strings.filterReset,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { activeFilter = ActivityFilter() }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
                     )
                 }
             }
-        } else {
-            items(selectedDayTransactions, key = { "sel_tx_${it.id}" }) { tx ->
-                TransactionRowCard(
-                    transaction = tx,
-                    primaryCurrency = primaryCurrency,
-                    strings = strings,
-                    onClick = { onTransactionClick(tx) },
-                )
-            }
-        }
 
-        // Remaining dates in the month
-        if (otherDates.isNotEmpty()) {
-            otherDates.forEach { date ->
-                val dayItems = txByDate[date].orEmpty()
-                item(key = "hdr_${date.year}_${date.month}_${date.day}") {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+            if (sortedAllDates.isEmpty()) {
+                item(key = "filter_empty") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
+                        Text(
+                            text = strings.filterNoResults,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
+                }
+            } else {
+                sortedAllDates.forEach { date ->
+                    val dayItems = txByDate[date].orEmpty()
+                    item(key = "flt_hdr_${date.year}_${date.month}_${date.day}") {
                         Text(
                             text = formatSimpleDateShort(date, strings),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
                         )
-                        if (date == today) {
-                            SakuraPillBadge(
-                                text = strings.activityTodaySuffix,
-                                containerColor = MaterialTheme.colorScheme.surfaceContainer,
-                                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
+                    }
+                    items(dayItems, key = { "flt_tx_${it.id}" }) { tx ->
+                        TransactionRowCard(
+                            transaction = tx,
+                            primaryCurrency = primaryCurrency,
+                            strings = strings,
+                            onClick = { onTransactionClick(tx) },
+                        )
                     }
                 }
-                items(dayItems, key = { "tx_${it.id}" }) { tx ->
+            }
+        } else {
+            // Selected Date Section — ALWAYS pinned at the top of the transaction list
+            item(key = "selected_header") {
+                val dateTitle = "${formatSimpleDateShort(selectedDate, strings)} (${strings.activitySelectedSuffix})"
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = dateTitle,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                    if (selectedDate == today) {
+                        SakuraPillBadge(
+                            text = strings.activityTodaySuffix,
+                            containerColor = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                    }
+                }
+            }
+
+            if (selectedDayTransactions.isEmpty()) {
+                item(key = "selected_empty") {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(18.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            text = strings.activityNoTxOnSelected,
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                        )
+                    }
+                }
+            } else {
+                items(selectedDayTransactions, key = { "sel_tx_${it.id}" }) { tx ->
                     TransactionRowCard(
                         transaction = tx,
                         primaryCurrency = primaryCurrency,
@@ -343,19 +389,67 @@ fun ActivityScreen(
                     )
                 }
             }
-        } else if (filteredTransactions.isEmpty()) {
-            item(key = "month_empty") {
-                Text(
-                    text = strings.activityNoTxInMonth,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 8.dp),
-                )
+
+            // Remaining dates in the month
+            if (otherDates.isNotEmpty()) {
+                otherDates.forEach { date ->
+                    val dayItems = txByDate[date].orEmpty()
+                    item(key = "hdr_${date.year}_${date.month}_${date.day}") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = formatSimpleDateShort(date, strings),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (date == today) {
+                                SakuraPillBadge(
+                                    text = strings.activityTodaySuffix,
+                                    containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    items(dayItems, key = { "tx_${it.id}" }) { tx ->
+                        TransactionRowCard(
+                            transaction = tx,
+                            primaryCurrency = primaryCurrency,
+                            strings = strings,
+                            onClick = { onTransactionClick(tx) },
+                        )
+                    }
+                }
+            } else if (filteredTransactions.isEmpty()) {
+                item(key = "month_empty") {
+                    Text(
+                        text = strings.activityNoTxInMonth,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 8.dp),
+                    )
+                }
             }
         }
+    }
+
+    if (showFilterSheet) {
+        ActivityFilterSheet(
+            initialFilter = activeFilter,
+            categories = categories,
+            pockets = pockets,
+            onDismiss = { showFilterSheet = false },
+            onApply = { activeFilter = it },
+        )
     }
 }
 
@@ -413,15 +507,57 @@ private fun MonthPillNavigator(
 }
 
 @Composable
+private fun FilterIconButton(
+    hasActiveFilter: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = if (hasActiveFilter) {
+            MaterialTheme.colorScheme.primaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .size(width = 44.dp, height = 40.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            MaterialSymbol.Filled.Rounded(
+                icon = MaterialSymbols.TUNE,
+                size = 20.dp,
+                tint = if (hasActiveFilter) {
+                    MaterialTheme.colorScheme.onPrimaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+            )
+            if (hasActiveFilter) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 7.dp, end = 7.dp)
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.primary),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun ActivitySearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String,
+    modifier: Modifier = Modifier,
 ) {
     Surface(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         shape = CircleShape,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = modifier,
     ) {
         Row(
             modifier = Modifier

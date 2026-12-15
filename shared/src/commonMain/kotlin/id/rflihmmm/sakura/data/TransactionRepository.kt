@@ -94,6 +94,24 @@ class TransactionRepository(
         return queries.selectTransactionsInRange(start, end).executeAsList().map { it.toDomain() }
     }
 
+    fun transactionsInDateRange(
+        dateFrom: SimpleDate?,
+        dateTo: SimpleDate?,
+    ): List<TransactionItem> {
+        val queries = database?.sakuraDatabaseQueries ?: return emptyList()
+        val start = if (dateFrom != null) {
+            SakuraDateTime.localDateToEpochMillis(dateFrom, hour = 0, minute = 0)
+        } else {
+            Long.MIN_VALUE
+        }
+        val end = if (dateTo != null) {
+            SakuraDateTime.localDateToEpochMillis(dateTo, hour = 23, minute = 59) + 60_000L
+        } else {
+            Long.MAX_VALUE
+        }
+        return queries.selectTransactionsInRange(start, end).executeAsList().map { it.toDomain() }
+    }
+
     fun recordTransaction(
         type: TransactionType,
         amount: Long,
