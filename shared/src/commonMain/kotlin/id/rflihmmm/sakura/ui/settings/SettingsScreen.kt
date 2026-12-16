@@ -39,8 +39,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.vicart.compose.material.symbols.MaterialSymbol
+import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.NumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraPreferences
@@ -108,6 +111,16 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                CategoriesHighlightCard(
+                    title = strings.settingsCategoriesSubcategories,
+                    subtitle = strings.settingsCategoriesSubtitle,
+                    actionLabel = strings.settingsCategoriesManagePill,
+                    onClick = onOpenCategories,
+                )
+            }
+
+            item {
+                Spacer(modifier = Modifier.height(2.dp))
                 SakuraSectionLabel(title = strings.settingsProfileAppearance)
             }
 
@@ -179,12 +192,6 @@ fun SettingsScreen(
 
             item {
                 SakuraGroupedCard {
-                    SakuraValueRow(
-                        label = strings.settingsCategoriesSubcategories,
-                        valueText = strings.settingsManageArrow,
-                        onClick = onOpenCategories,
-                    )
-                    SakuraRowDivider()
                     SakuraValueRow(
                         label = strings.settingsPrimaryCurrency,
                         valueText = preferences.currency.displayLabel,
@@ -617,4 +624,73 @@ private fun ReminderTimeSelectionDialog(
             }
         },
     )
+}
+
+@Composable
+private fun CategoriesHighlightCard(
+    title: String,
+    subtitle: String,
+    actionLabel: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+        shape = RoundedCornerShape(24.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.18f)),
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer,
+                shape = CircleShape,
+                modifier = Modifier.size(42.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    MaterialSymbol.Filled.Rounded(
+                        icon = MaterialSymbols.CATEGORY,
+                        size = 22.dp,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(modifier = Modifier.width(10.dp))
+            Surface(
+                color = MaterialTheme.colorScheme.primary,
+                shape = CircleShape,
+            ) {
+                Text(
+                    text = actionLabel,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onPrimary,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+        }
+    }
 }
