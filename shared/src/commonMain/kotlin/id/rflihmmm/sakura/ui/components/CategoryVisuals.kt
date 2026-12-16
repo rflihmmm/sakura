@@ -17,8 +17,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -28,6 +30,10 @@ import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,6 +50,7 @@ import dev.vicart.compose.material.symbols.SymbolIcon
 import id.rflihmmm.sakura.data.CategoryColorToken
 import id.rflihmmm.sakura.data.CategoryGroup
 import id.rflihmmm.sakura.data.CategoryItem
+import id.rflihmmm.sakura.i18n.sakuraStrings
 
 @Immutable
 data class CategoryIconOption(
@@ -273,6 +280,10 @@ fun IconColorPickerGrid(
 
         Spacer(modifier = Modifier.height(16.dp))
 
+        val strings = sakuraStrings()
+        val hasMoreIcons = icons.size > 18
+        var showAllIconsSheet by remember { mutableStateOf(false) }
+
         Text(
             text = iconLabel,
             fontSize = 12.sp,
@@ -282,51 +293,167 @@ fun IconColorPickerGrid(
         Spacer(modifier = Modifier.height(8.dp))
 
         val selectedColors = resolveCategoryColors(selectedColorToken)
-        val rows = icons.chunked(6)
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            rows.forEach { rowIcons ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    rowIcons.forEach { option ->
-                        val isSelected = option.key == selectedIconKey
-                        Surface(
-                            color = if (isSelected) {
-                                selectedColors.containerColor
-                            } else {
-                                MaterialTheme.colorScheme.surfaceContainerLow
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            border = if (isSelected) {
-                                BorderStroke(1.5.dp, selectedColors.accentColor)
-                            } else {
-                                null
-                            },
-                            modifier = Modifier
-                                .weight(1f)
-                                .aspectRatio(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .clickable { onSelectIcon(option.key) },
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                MaterialSymbol.Filled.Rounded(
-                                    icon = option.symbol,
-                                    size = 20.dp,
-                                    tint = if (isSelected) {
-                                        selectedColors.contentColor
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                )
-                            }
-                        }
-                    }
-                    repeat(6 - rowIcons.size) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    }
+        val previewIcons = remember(icons, selectedIconKey) {
+            if (!hasMoreIcons) {
+                icons
+            } else {
+                val top17 = icons.take(17)
+                val selectedOption = icons.firstOrNull { it.key == selectedIconKey }
+                if (selectedOption == null || top17.any { it.key == selectedIconKey }) {
+                    top17
+                } else {
+                    listOf(selectedOption) + icons.filter { it.key != selectedIconKey }.take(16)
                 }
             }
+        }
+        IconGridRows(
+            icons = previewIcons,
+            selectedIconKey = selectedIconKey,
+            selectedColors = selectedColors,
+            onSelectIcon = onSelectIcon,
+            expandAction = if (hasMoreIcons) {
+                {
+                    Surface(
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(CircleShape)
+                            .clickable { showAllIconsSheet = true },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialSymbol.Filled.Rounded(
+                                icon = MaterialSymbols.APPS,
+                                size = 20.dp,
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                            )
+                        }
+                    }
+                }
+            } else {
+                null
+            },
+        )
+
+        if (showAllIconsSheet) {
+            AllIconsPickerSheet(
+                title = strings.iconPickerSheetTitle,
+                icons = icons,
+                selectedIconKey = selectedIconKey,
+                selectedColors = selectedColors,
+                onSelectIcon = { key ->
+                    onSelectIcon(key)
+                    showAllIconsSheet = false
+                },
+                onDismiss = { showAllIconsSheet = false },
+            )
+        }
+    }
+}
+
+@Composable
+private fun IconGridRows(
+    icons: List<CategoryIconOption>,
+    selectedIconKey: String,
+    selectedColors: CategoryColorPair,
+    onSelectIcon: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    expandAction: (@Composable androidx.compose.foundation.layout.RowScope.() -> Unit)? = null,
+) {
+    val rows = icons.chunked(6)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        rows.forEachIndexed { rowIndex, rowIcons ->
+            val isLastRowWithAction = expandAction != null && rowIndex == rows.lastIndex
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                rowIcons.forEach { option ->
+                    val isSelected = option.key == selectedIconKey
+                    Surface(
+                        color = if (isSelected) {
+                            selectedColors.containerColor
+                        } else {
+                            MaterialTheme.colorScheme.surfaceContainerLow
+                        },
+                        shape = RoundedCornerShape(14.dp),
+                        border = if (isSelected) {
+                            BorderStroke(1.5.dp, selectedColors.accentColor)
+                        } else {
+                            null
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .aspectRatio(1f)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable { onSelectIcon(option.key) },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialSymbol.Filled.Rounded(
+                                icon = option.symbol,
+                                size = 20.dp,
+                                tint = if (isSelected) {
+                                    selectedColors.contentColor
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                        }
+                    }
+                }
+                if (isLastRowWithAction) {
+                    expandAction!!()
+                }
+                val usedSlots = rowIcons.size + if (isLastRowWithAction) 1 else 0
+                repeat((6 - usedSlots).coerceAtLeast(0)) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AllIconsPickerSheet(
+    title: String,
+    icons: List<CategoryIconOption>,
+    selectedIconKey: String,
+    selectedColors: CategoryColorPair,
+    onSelectIcon: (String) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+            IconGridRows(
+                icons = icons,
+                selectedIconKey = selectedIconKey,
+                selectedColors = selectedColors,
+                onSelectIcon = onSelectIcon,
+            )
         }
     }
 }

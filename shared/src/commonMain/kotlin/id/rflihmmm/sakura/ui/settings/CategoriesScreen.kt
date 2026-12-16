@@ -459,7 +459,6 @@ private fun CategoryGroupCard(
                 ) {
                     if (group.subCategories.isNotEmpty()) {
                         group.subCategories.forEach { sub ->
-                            val subColors = resolveCategoryColors(sub.colorToken)
                             Surface(
                                 color = MaterialTheme.colorScheme.surface,
                                 shape = RoundedCornerShape(16.dp),
@@ -471,14 +470,14 @@ private fun CategoryGroupCard(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .clip(CircleShape)
-                                            .background(subColors.accentColor),
+                                    CategoryIconBadge(
+                                        iconKey = sub.iconKey,
+                                        colorToken = sub.colorToken,
+                                        size = 32.dp,
+                                        iconSize = 18.dp,
                                     )
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Text(
