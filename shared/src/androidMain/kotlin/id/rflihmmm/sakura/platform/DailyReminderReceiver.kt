@@ -1,7 +1,6 @@
 package id.rflihmmm.sakura.platform
 
 import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -10,8 +9,6 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.os.Build
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.parseReminderTime
@@ -44,7 +41,6 @@ class DailyReminderReceiver : BroadcastReceiver() {
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
             )
         }
-        val largeIconBitmap = loadVariantLargeIcon(context, activeVariant)
 
         val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             Notification.Builder(context, AndroidDailyReminderScheduler.notificationChannelId())
@@ -59,7 +55,6 @@ class DailyReminderReceiver : BroadcastReceiver() {
             .setContentText(body)
             .setAutoCancel(true)
             .apply {
-                if (largeIconBitmap != null) setLargeIcon(largeIconBitmap)
                 if (contentIntent != null) setContentIntent(contentIntent)
             }
             .build()
@@ -73,19 +68,6 @@ class DailyReminderReceiver : BroadcastReceiver() {
             val componentName = ComponentName(packageName, "$packageName${entry.androidAliasSuffix}")
             packageManager.getComponentEnabledSetting(componentName) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
         } ?: AppIconVariant.PINK
-    }
-
-    @SuppressLint("DiscouragedApi")
-    private fun loadVariantLargeIcon(context: Context, variant: AppIconVariant): Bitmap? {
-        val mipmapName = when (variant) {
-            AppIconVariant.PINK -> "ic_launcher_round"
-            AppIconVariant.VIOLET -> "ic_launcher_violet_round"
-            AppIconVariant.BLUE -> "ic_launcher_blue_round"
-            AppIconVariant.GREEN -> "ic_launcher_green_round"
-        }
-        val resId = context.resources.getIdentifier(mipmapName, "mipmap", context.packageName)
-        if (resId == 0) return null
-        return BitmapFactory.decodeResource(context.resources, resId)
     }
 
     private fun variantAccentColor(variant: AppIconVariant): Int {
