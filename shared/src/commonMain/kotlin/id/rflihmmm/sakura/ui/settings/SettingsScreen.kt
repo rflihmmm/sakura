@@ -173,15 +173,6 @@ fun SettingsScreen(
                             },
                         )
                     }
-                    SakuraRowDivider()
-
-                    SakuraDropdownRow(
-                        label = strings.settingsLanguage,
-                        options = AppLanguage.entries,
-                        selectedOption = preferences.language,
-                        optionLabel = { it.displayName },
-                        onSelectOption = onLanguageChange,
-                    )
                 }
             }
 
@@ -192,6 +183,14 @@ fun SettingsScreen(
 
             item {
                 SakuraGroupedCard {
+                    SakuraDropdownRow(
+                        label = strings.settingsLanguage,
+                        options = AppLanguage.entries,
+                        selectedOption = preferences.language,
+                        optionLabel = { it.displayName },
+                        onSelectOption = onLanguageChange,
+                    )
+                    SakuraRowDivider()
                     SakuraValueRow(
                         label = strings.settingsPrimaryCurrency,
                         valueText = preferences.currency.displayLabel,
