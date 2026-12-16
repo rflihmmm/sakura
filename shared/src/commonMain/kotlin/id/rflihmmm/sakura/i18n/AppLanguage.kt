@@ -19,6 +19,22 @@ enum class AppLanguage(val code: String, val displayName: String) {
     }
 }
 
+data class DailyReminderNotificationCopy(
+    val title: String,
+    val body: String,
+)
+
+fun AppLanguage.dailyReminderNotificationCopy(): DailyReminderNotificationCopy = when (this) {
+    AppLanguage.EN -> DailyReminderNotificationCopy(
+        title = "Daily Reminder",
+        body = "Take a moment to record today's finances.",
+    )
+    AppLanguage.ID -> DailyReminderNotificationCopy(
+        title = "Pengingat Harian",
+        body = "Luangkan waktu mencatat keuangan hari ini.",
+    )
+}
+
 val LocalAppLanguage = staticCompositionLocalOf { AppLanguage.EN }
 
 @Immutable
