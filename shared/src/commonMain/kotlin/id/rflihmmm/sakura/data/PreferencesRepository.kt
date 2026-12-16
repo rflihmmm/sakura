@@ -72,7 +72,7 @@ data class SakuraPreferences(
     val currency: SakuraCurrency = SakuraCurrency.IDR,
     val summaryNumberFormat: SummaryNumberFormat = SummaryNumberFormat.RB_JT_M,
     val numberFormat: NumberFormatStyle = NumberFormatStyle.US,
-    val reminderEnabled: Boolean = true,
+    val reminderEnabled: Boolean = false,
     val reminderTime: String = "20:00",
 )
 

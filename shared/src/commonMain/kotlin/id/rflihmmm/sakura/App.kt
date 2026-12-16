@@ -24,6 +24,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -54,6 +55,9 @@ import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.platform.AppIconController
+import id.rflihmmm.sakura.platform.DailyReminderCoordinator
+import id.rflihmmm.sakura.platform.DailyReminderScheduler
+import id.rflihmmm.sakura.platform.NoOpDailyReminderScheduler
 import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
 import id.rflihmmm.sakura.ui.analytics.AnalyticsScreen
@@ -85,6 +89,7 @@ private data class TxSheetRequest(
 fun App(
     driverFactory: DatabaseDriverFactory? = null,
     appIconController: AppIconController? = null,
+    dailyReminderScheduler: DailyReminderScheduler = NoOpDailyReminderScheduler,
     onThemeResolved: (surfaceArgb: Int, isDark: Boolean) -> Unit = { _, _ -> },
 ) {
     val database = remember(driverFactory) {
@@ -109,6 +114,12 @@ fun App(
         createFrankfurterExchangeRateClient()
     }
     val preferences by preferencesRepository.state.collectAsState()
+    val dailyReminderCoordinator = remember(preferencesRepository, dailyReminderScheduler) {
+        DailyReminderCoordinator(preferencesRepository, dailyReminderScheduler)
+    }
+    LaunchedEffect(dailyReminderCoordinator) {
+        dailyReminderCoordinator.reconcile()
+    }
     val categories by categoryRepository.categories.collectAsState()
     val pockets by pocketRepository.pockets.collectAsState()
     val recentTransactions by transactionRepository.recentTransactions.collectAsState()
@@ -200,13 +211,13 @@ fun App(
                                     preferencesRepository.setAppIconVariant(variant)
                                     appIconController?.setAppIcon(variant, restartApp = true)
                                 },
-                                onLanguageChange = preferencesRepository::setLanguage,
+                                 onLanguageChange = dailyReminderCoordinator::setLanguage,
                                 onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
                                 onCurrencyChange = preferencesRepository::setCurrency,
                                 onSummaryNumberFormatChange = preferencesRepository::setSummaryNumberFormat,
                                 onNumberFormatChange = preferencesRepository::setNumberFormat,
-                                onReminderEnabledChange = preferencesRepository::setReminderEnabled,
-                                onReminderTimeChange = preferencesRepository::setReminderTime,
+                                 onReminderEnabledChange = dailyReminderCoordinator::setEnabled,
+                                 onReminderTimeChange = dailyReminderCoordinator::setTime,
                             )
                         }
 

@@ -46,6 +46,7 @@ class SakuraDatabaseTest {
         assertEquals("pink", queries.selectPreference(PreferenceKeys.THEME_COLOR).executeAsOneOrNull())
         assertEquals("IDR", queries.selectPreference(PreferenceKeys.CURRENCY_CODE).executeAsOneOrNull())
         assertEquals("en", queries.selectPreference(PreferenceKeys.LANGUAGE).executeAsOneOrNull())
+        assertEquals("false", queries.selectPreference(PreferenceKeys.REMINDER_ENABLED).executeAsOneOrNull())
         assertEquals(AppLanguage.ID, AppLanguage.fromCode("id"))
         assertEquals(AppLanguage.ID, AppLanguage.fromCode("in"))
         assertEquals(AppLanguage.EN, AppLanguage.fromCode("en"))

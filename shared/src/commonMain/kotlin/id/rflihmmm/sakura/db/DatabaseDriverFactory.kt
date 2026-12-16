@@ -40,7 +40,7 @@ object SakuraDatabaseFactory {
                 PreferenceKeys.DARK_MODE to "system",
                 PreferenceKeys.CURRENCY_CODE to "IDR",
                 PreferenceKeys.CYCLE_START_DAY to "1",
-                PreferenceKeys.REMINDER_ENABLED to "true",
+                PreferenceKeys.REMINDER_ENABLED to "false",
                 PreferenceKeys.REMINDER_TIME to "20:00",
                 PreferenceKeys.BIOMETRIC_ENABLED to "true",
                 PreferenceKeys.LANGUAGE to "en",
