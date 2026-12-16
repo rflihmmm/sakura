@@ -1,6 +1,7 @@
 package id.rflihmmm.sakura.data
 
 import id.rflihmmm.sakura.db.SakuraDatabase
+import id.rflihmmm.sakura.db.SearchTransactionNoteHistory
 import id.rflihmmm.sakura.db.SelectRecentTransactions
 import id.rflihmmm.sakura.db.SelectTransactionsInRange
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -110,6 +111,34 @@ class TransactionRepository(
             Long.MAX_VALUE
         }
         return queries.selectTransactionsInRange(start, end).executeAsList().map { it.toDomain() }
+    }
+
+    fun suggestLabelHistory(
+        type: TransactionType,
+        query: String,
+        limit: Int = 6,
+    ): List<TransactionItem> {
+        if (type == TransactionType.TRANSFER) return emptyList()
+        val trimmed = query.trim()
+        if (trimmed.isEmpty()) return emptyList()
+        val queries = database?.sakuraDatabaseQueries ?: return emptyList()
+        val rows = queries.searchTransactionNoteHistory(
+            txType = type.name,
+            query = trimmed,
+            rowLimit = (limit * 6).toLong(),
+        ).executeAsList()
+
+        val seenLabels = HashSet<String>(limit)
+        val result = ArrayList<TransactionItem>(limit)
+        for (row in rows) {
+            val item = row.toDomain()
+            val normalizedLabel = item.note.trim().lowercase()
+            if (normalizedLabel.isNotEmpty() && seenLabels.add(normalizedLabel)) {
+                result.add(item)
+                if (result.size >= limit) break
+            }
+        }
+        return result
     }
 
     fun recordTransaction(
@@ -353,6 +382,28 @@ private fun SelectTransactionsInRange.toDomain(): TransactionItem {
 }
 
 private fun SelectRecentTransactions.toDomain(): TransactionItem {
+    return TransactionItem(
+        id = id,
+        type = TransactionType.fromDbValue(type),
+        amount = amount,
+        pocketId = pocket_id,
+        toPocketId = to_pocket_id,
+        categoryId = category_id,
+        occurredAt = occurred_at,
+        note = note,
+        categoryName = category_name,
+        categoryIcon = category_icon,
+        categoryColorToken = CategoryColorToken.fromKey(category_color),
+        pocketName = pocket_name,
+        toPocketName = to_pocket_name,
+        pocketCurrencyCode = pocket_currency,
+        pocketWalletType = PocketWalletType.fromDbValue(pocket_wallet_type),
+        createdAt = created_at,
+        updatedAt = updated_at,
+    )
+}
+
+private fun SearchTransactionNoteHistory.toDomain(): TransactionItem {
     return TransactionItem(
         id = id,
         type = TransactionType.fromDbValue(type),

@@ -208,6 +208,26 @@ LEFT JOIN pockets tp ON tp.id = t.to_pocket_id
 ORDER BY t.occurred_at DESC, t.id DESC
 LIMIT ?;
 
+searchTransactionNoteHistory:
+SELECT
+    t.*,
+    c.name AS category_name,
+    c.icon_key AS category_icon,
+    c.color_token AS category_color,
+    p.name AS pocket_name,
+    p.currency_code AS pocket_currency,
+    p.wallet_type AS pocket_wallet_type,
+    tp.name AS to_pocket_name
+FROM transactions t
+LEFT JOIN categories c ON c.id = t.category_id
+INNER JOIN pockets p ON p.id = t.pocket_id
+LEFT JOIN pockets tp ON tp.id = t.to_pocket_id
+WHERE t.type = :txType
+  AND TRIM(t.note) != ''
+  AND LOWER(t.note) LIKE '%' || LOWER(:query) || '%'
+ORDER BY t.occurred_at DESC, t.id DESC
+LIMIT :rowLimit;
+
 selectTransactionById:
 SELECT * FROM transactions WHERE id = ?;
 

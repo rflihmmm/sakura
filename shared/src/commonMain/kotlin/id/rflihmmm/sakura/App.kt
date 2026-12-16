@@ -416,6 +416,9 @@ fun App(
                                 initialType = activeTxSheet.initialType,
                                 lockTransactionType = activeTxSheet.lockTransactionType,
                                 editingTransaction = activeTxSheet.editing,
+                                onSuggestLabels = { type, query ->
+                                    transactionRepository.suggestLabelHistory(type, query)
+                                },
                                 onDismiss = { txSheetRequest = null },
                                 onSave = { editingId, type, amount, pocketId, toPocketId, categoryId, occurredAt, note, convertedTargetAmount ->
                                     if (editingId == null) {

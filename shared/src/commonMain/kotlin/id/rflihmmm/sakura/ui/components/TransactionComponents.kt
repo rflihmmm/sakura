@@ -29,6 +29,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -201,6 +202,7 @@ fun RecordTransactionSheet(
     initialType: TransactionType = TransactionType.EXPENSE,
     lockTransactionType: Boolean = false,
     editingTransaction: TransactionItem? = null,
+    onSuggestLabels: (TransactionType, String) -> List<TransactionItem> = { _, _ -> emptyList() },
     onDismiss: () -> Unit,
     onSave: (
         editingId: Long?,
@@ -290,6 +292,15 @@ fun RecordTransactionSheet(
     var showTimePicker by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
+    var suppressSuggestions by remember(editingTransaction) { mutableStateOf(false) }
+
+    val labelSuggestions = remember(editingTransaction, selectedType, noteInput, suppressSuggestions) {
+        if (editingTransaction != null || selectedType == TransactionType.TRANSFER || suppressSuggestions) {
+            emptyList()
+        } else {
+            onSuggestLabels(selectedType, noteInput)
+        }
+    }
 
     // FX conversion for cross-currency Transfer
     val fromCurrency = fromPocket.effectiveCurrencyCode(primaryCurrency)
@@ -368,6 +379,105 @@ fun RecordTransactionSheet(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+
+            OutlinedTextField(
+                value = noteInput,
+                onValueChange = {
+                    suppressSuggestions = false
+                    noteInput = it
+                },
+                label = { Text(strings.txNoteLabel) },
+                placeholder = { Text(strings.txNotePlaceholder) },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            if (labelSuggestions.isNotEmpty()) {
+                Spacer(modifier = Modifier.height(6.dp))
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                        labelSuggestions.forEachIndexed { index, item ->
+                            val itemPocket = activePockets.firstOrNull { it.id == item.pocketId }
+                            val itemCurrency = itemPocket?.effectiveCurrencyCode(primaryCurrency)
+                                ?: item.effectiveCurrencyCode(primaryCurrency)
+                            val formattedAmount = SakuraCurrencyFormatter.format(
+                                item.amount,
+                                itemCurrency,
+                                numberFormat,
+                            )
+                            val metaParts = listOfNotNull(
+                                item.categoryName?.takeIf { it.isNotBlank() },
+                                item.pocketName.takeIf { it.isNotBlank() },
+                            ).joinToString(" • ")
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clickable {
+                                        suppressSuggestions = true
+                                        noteInput = item.note.trim()
+                                        val resolvedPocket = itemPocket ?: fromPocket
+                                        fromPocket = resolvedPocket
+                                        val resolvedCurrency = resolvedPocket.effectiveCurrencyCode(primaryCurrency)
+                                        amountInput = SakuraCurrencyFormatter.formatMinorUnitsForInput(
+                                            item.amount,
+                                            resolvedCurrency,
+                                        )
+                                        if (item.categoryId != null &&
+                                            allActiveCategoriesForType.any { it.id == item.categoryId }
+                                        ) {
+                                            selectedCategoryId = item.categoryId
+                                        }
+                                        errorMessage = null
+                                    }
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                CategoryIconBadge(
+                                    iconKey = item.categoryIcon ?: "category",
+                                    colorToken = item.categoryColorToken,
+                                    size = 30.dp,
+                                    iconSize = 16.dp,
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = "${item.note.trim()} · $formattedAmount",
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (metaParts.isNotEmpty()) {
+                                        Text(
+                                            text = metaParts,
+                                            fontSize = 11.sp,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            }
+                            if (index < labelSuggestions.lastIndex) {
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                    modifier = Modifier.padding(horizontal = 12.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             OutlinedTextField(
                 value = amountInput,
@@ -558,18 +668,6 @@ fun RecordTransactionSheet(
                     }
                 }
             }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            OutlinedTextField(
-                value = noteInput,
-                onValueChange = { noteInput = it },
-                label = { Text(strings.txNoteLabel) },
-                placeholder = { Text(strings.txNotePlaceholder) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
 
             if (errorMessage != null) {
                 Spacer(modifier = Modifier.height(8.dp))
