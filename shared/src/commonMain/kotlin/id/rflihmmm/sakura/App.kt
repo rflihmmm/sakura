@@ -40,6 +40,7 @@ import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.BudgetRepository
 import id.rflihmmm.sakura.data.CategoryRepository
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraDateTime
@@ -115,7 +116,10 @@ fun App(
     val budgetMutationTick by budgetRepository.mutationTick.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
 
-    CompositionLocalProvider(LocalAppLanguage provides preferences.language) {
+    CompositionLocalProvider(
+        LocalAppLanguage provides preferences.language,
+        LocalNumberFormatStyle provides preferences.numberFormat,
+    ) {
         SakuraTheme(
             themeColor = preferences.themeColor,
             darkTheme = effectiveDarkMode,
@@ -200,6 +204,7 @@ fun App(
                                 onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
                                 onCurrencyChange = preferencesRepository::setCurrency,
                                 onSummaryNumberFormatChange = preferencesRepository::setSummaryNumberFormat,
+                                onNumberFormatChange = preferencesRepository::setNumberFormat,
                                 onReminderEnabledChange = preferencesRepository::setReminderEnabled,
                                 onReminderTimeChange = preferencesRepository::setReminderTime,
                             )

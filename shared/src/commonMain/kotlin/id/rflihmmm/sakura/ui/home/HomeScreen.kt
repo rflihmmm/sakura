@@ -39,6 +39,7 @@ import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import dev.vicart.compose.material.symbols.SymbolIcon
 import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.PocketWalletType
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
@@ -82,10 +83,11 @@ fun HomeScreen(
     onTransactionClick: (TransactionItem) -> Unit = {},
 ) {
     val strings = sakuraStrings()
+    val numberFormat = LocalNumberFormatStyle.current
     val activePocketItems = remember(pocketItems) { pocketItems.filter { !it.isArchived } }
     val resolvedTotalBalance = if (activePocketItems.isNotEmpty()) {
         val summary = computePocketSummary(activePocketItems, primaryCurrency)
-        SakuraCurrencyFormatter.format(summary.primaryCurrencyTotal, primaryCurrency.code)
+        SakuraCurrencyFormatter.format(summary.primaryCurrencyTotal, primaryCurrency.code, numberFormat)
     } else {
         totalBalance
     }
@@ -106,7 +108,7 @@ fun HomeScreen(
             }
             HomePocketPreview(
                 name = pocket.name,
-                balance = SakuraCurrencyFormatter.format(pocket.balance, code),
+                balance = SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat),
                 badge = badgeText,
                 containerColor = colors.containerColor,
                 contentColor = colors.contentColor,

@@ -66,7 +66,9 @@ import id.rflihmmm.sakura.data.AnalyticsAggregator
 import id.rflihmmm.sakura.data.AnalyticsCategoryBreakdown
 import id.rflihmmm.sakura.data.AnalyticsDonutSlice
 import id.rflihmmm.sakura.data.CategoryItem
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleYearMonth
@@ -371,7 +373,8 @@ private fun AnalyticsSummaryCardsRow(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        val incomeFormatted = SakuraCurrencyFormatter.formatSummary(income, currencyCode, summaryFormat)
+        val numberFormat = LocalNumberFormatStyle.current
+        val incomeFormatted = SakuraCurrencyFormatter.formatSummary(income, currencyCode, summaryFormat, numberFormat)
         val incomeDisplay = if (income > 0L) "+$incomeFormatted" else incomeFormatted
         val incomeDeltaColor = when {
             incomeDeltaPct > 0 -> MaterialTheme.colorScheme.tertiary
@@ -391,7 +394,7 @@ private fun AnalyticsSummaryCardsRow(
             deltaColor = incomeDeltaColor,
         )
 
-        val expenseFormatted = SakuraCurrencyFormatter.formatSummary(expense, currencyCode, summaryFormat)
+        val expenseFormatted = SakuraCurrencyFormatter.formatSummary(expense, currencyCode, summaryFormat, numberFormat)
         val expenseDisplay = if (expense > 0L) "-$expenseFormatted" else expenseFormatted
         val expenseDeltaColor = when {
             expenseDeltaPct < 0 -> MaterialTheme.colorScheme.tertiary
@@ -488,13 +491,14 @@ private fun ValasSummaryStrip(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             fontWeight = FontWeight.SemiBold,
         )
+        val numberFormat = LocalNumberFormatStyle.current
         summaries.forEach { item ->
             val parts = buildList {
                 if (item.income > 0L) {
-                    add("+${SakuraCurrencyFormatter.formatSummary(item.income, item.currencyCode, summaryFormat)}")
+                    add("+${SakuraCurrencyFormatter.formatSummary(item.income, item.currencyCode, summaryFormat, numberFormat)}")
                 }
                 if (item.expense > 0L) {
-                    add("-${SakuraCurrencyFormatter.formatSummary(item.expense, item.currencyCode, summaryFormat)}")
+                    add("-${SakuraCurrencyFormatter.formatSummary(item.expense, item.currencyCode, summaryFormat, numberFormat)}")
                 }
             }.joinToString(" · ")
 
@@ -583,10 +587,12 @@ private fun AnalyticsDonutChartCard(
             } else {
                 val selectedSlice = slices.firstOrNull { it.key == selectedSliceKey }
                 val centerLabel = selectedSlice?.label ?: strings.analyticsTotalLabel
+                val numberFormat = LocalNumberFormatStyle.current
                 val centerValue = SakuraCurrencyFormatter.formatSummary(
                     amount = selectedSlice?.amount ?: totalAmount,
                     currencyCode = currencyCode,
                     summaryFormat = summaryFormat,
+                    numberFormat = numberFormat,
                 )
                 val centerSub = selectedSlice?.let { "${it.percentage}%" }
 
@@ -675,6 +681,7 @@ private fun AnalyticsDonutChartCard(
                                     totalAmount,
                                     currencyCode,
                                     summaryFormat,
+                                    numberFormat,
                                 ),
                                 style = MaterialTheme.typography.labelLarge,
                                 fontWeight = FontWeight.Bold,
@@ -884,8 +891,9 @@ private fun TopCategoryBreakdownRow(
                     color = palette.accentColor,
                 )
             }
+            val numberFormat = LocalNumberFormatStyle.current
             Text(
-                text = SakuraCurrencyFormatter.format(item.amount, currencyCode),
+                text = SakuraCurrencyFormatter.format(item.amount, currencyCode, numberFormat),
                 style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onSurface,
@@ -952,7 +960,7 @@ private fun TopCategoryBreakdownRow(
                             modifier = Modifier.padding(end = 8.dp),
                         )
                         Text(
-                            text = SakuraCurrencyFormatter.format(sub.amount, currencyCode),
+                            text = SakuraCurrencyFormatter.format(sub.amount, currencyCode, LocalNumberFormatStyle.current),
                             style = MaterialTheme.typography.bodySmall,
                             fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onSurface,

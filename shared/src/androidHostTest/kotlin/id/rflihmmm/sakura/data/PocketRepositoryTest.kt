@@ -217,10 +217,11 @@ class PocketRepositoryTest {
         assertNotNull(quote)
         assertEquals(0.0000625, quote.rate)
         assertEquals("2026-12-11", quote.date)
-        assertEquals(100L, convertCurrencyAmount(1_600_000L, quote.rate))
+        assertEquals(10_000L, convertCurrencyAmount(1_600_000L, quote.rate, "IDR", "USD"))
 
         assertEquals("Rp 14.850.000", SakuraCurrencyFormatter.format(14_850_000L, "IDR"))
-        assertEquals("$1,250", SakuraCurrencyFormatter.format(1_250L, "USD"))
-        assertEquals("-$50", SakuraCurrencyFormatter.format(-50L, "USD"))
+        assertEquals("$1,250", SakuraCurrencyFormatter.format(125_000L, "USD"))
+        assertEquals("-$50", SakuraCurrencyFormatter.format(-5_000L, "USD"))
+        assertEquals("$12.50", SakuraCurrencyFormatter.format(1_250L, "USD"))
     }
 }

@@ -51,7 +51,9 @@ import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.ActivityFilter
 import id.rflihmmm.sakura.data.CategoryItem
 import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleDate
@@ -796,10 +798,11 @@ private fun SelectedDaySummaryBar(
         }
     }
 
+    val numberFormat = LocalNumberFormatStyle.current
     val netText = when {
-        primaryNet > 0L -> "+${SakuraCurrencyFormatter.format(primaryNet, primaryCode)}"
-        primaryNet < 0L -> SakuraCurrencyFormatter.format(primaryNet, primaryCode)
-        else -> SakuraCurrencyFormatter.format(0L, primaryCode)
+        primaryNet > 0L -> "+${SakuraCurrencyFormatter.format(primaryNet, primaryCode, numberFormat)}"
+        primaryNet < 0L -> SakuraCurrencyFormatter.format(primaryNet, primaryCode, numberFormat)
+        else -> SakuraCurrencyFormatter.format(0L, primaryCode, numberFormat)
     }
     val netColor = when {
         primaryNet > 0L -> MaterialTheme.colorScheme.tertiary
@@ -865,7 +868,7 @@ private fun SelectedDaySummaryBar(
             if (valasNets.isNotEmpty()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 val valasStr = valasNets.entries.joinToString(" • ") { (code, net) ->
-                    val formatted = SakuraCurrencyFormatter.format(net, code)
+                    val formatted = SakuraCurrencyFormatter.format(net, code, numberFormat)
                     if (net > 0L) "$code +$formatted" else "$code $formatted"
                 }
                 Text(

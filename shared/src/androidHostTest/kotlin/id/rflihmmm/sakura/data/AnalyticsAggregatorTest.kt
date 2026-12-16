@@ -172,9 +172,9 @@ class AnalyticsAggregatorTest {
         assertEquals("Rp 250rb", SakuraCurrencyFormatter.formatCompact(250_000L, "IDR", SummaryNumberFormat.RB_JT_M))
         assertEquals("Rp 1,2M", SakuraCurrencyFormatter.formatCompact(1_200_000_000L, "IDR", SummaryNumberFormat.RB_JT_M))
 
-        assertEquals("$9.5M", SakuraCurrencyFormatter.formatCompact(9_500_000L, "USD", SummaryNumberFormat.K_M_B))
-        assertEquals("-$250K", SakuraCurrencyFormatter.formatCompact(-250_000L, "USD", SummaryNumberFormat.K_M_B))
-        assertEquals("$1.2B", SakuraCurrencyFormatter.formatCompact(1_200_000_000L, "USD", SummaryNumberFormat.K_M_B))
+        assertEquals("$9.5M", SakuraCurrencyFormatter.formatCompact(950_000_000L, "USD", SummaryNumberFormat.K_M_B))
+        assertEquals("-$250K", SakuraCurrencyFormatter.formatCompact(-25_000_000L, "USD", SummaryNumberFormat.K_M_B))
+        assertEquals("$1.2B", SakuraCurrencyFormatter.formatCompact(120_000_000_000L, "USD", SummaryNumberFormat.K_M_B))
         assertEquals("Rp 500", SakuraCurrencyFormatter.formatCompact(500L, "IDR", SummaryNumberFormat.RB_JT_M))
     }
 }

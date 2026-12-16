@@ -69,7 +69,9 @@ import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.CategoryColorToken
 import id.rflihmmm.sakura.data.ExchangeRateClient
 import id.rflihmmm.sakura.data.ExchangeRateQuote
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.ui.components.NominalVisualTransformation
 import id.rflihmmm.sakura.data.PocketMutationResult
 import id.rflihmmm.sakura.data.PocketValidationError
 import id.rflihmmm.sakura.data.PocketWalletType
@@ -177,15 +179,17 @@ fun PocketsScreen(
             }
 
             item(key = "total_card") {
+                val numberFormat = LocalNumberFormatStyle.current
                 TotalSakuSummaryCard(
                     totalPrimaryBalance = SakuraCurrencyFormatter.format(
                         summary.primaryCurrencyTotal,
                         primaryCurrency.code,
+                        numberFormat,
                     ),
                     primaryCount = summary.primaryCurrencyPocketCount,
                     totalActiveCount = summary.totalActivePockets,
                     valasTotals = summary.valasPockets.map { (code, amount) ->
-                        "$code ${SakuraCurrencyFormatter.format(amount, code)}"
+                        "$code ${SakuraCurrencyFormatter.format(amount, code, numberFormat)}"
                     },
                     strings = strings,
                     onMoveBalanceClick = {
@@ -423,7 +427,8 @@ private fun PocketDebitCard(
 ) {
     val colors = resolveCategoryColors(pocket.colorToken)
     val effectiveCode = pocket.effectiveCurrencyCode(primaryCurrency)
-    val formattedBalance = SakuraCurrencyFormatter.format(pocket.balance, effectiveCode)
+    val numberFormat = LocalNumberFormatStyle.current
+    val formattedBalance = SakuraCurrencyFormatter.format(pocket.balance, effectiveCode, numberFormat)
     val walletLabel = when (pocket.walletType) {
         PocketWalletType.BANK -> strings.pocketsTypeBank
         PocketWalletType.EWALLET -> strings.pocketsTypeEwallet
@@ -583,7 +588,7 @@ private fun PocketDebitCard(
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
                         text = strings.pocketsTargetProgress(
-                            SakuraCurrencyFormatter.format(target, effectiveCode),
+                            SakuraCurrencyFormatter.format(target, effectiveCode, numberFormat),
                         ),
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
@@ -630,7 +635,7 @@ private fun ArchivedPocketRow(
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = SakuraCurrencyFormatter.format(pocket.balance, effectiveCode),
+                    text = SakuraCurrencyFormatter.format(pocket.balance, effectiveCode, LocalNumberFormatStyle.current),
                     fontSize = 12.sp,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                 )
@@ -667,12 +672,26 @@ private fun PocketEditorSheet(
     onArchive: (id: Long) -> String?,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val numberFormat = LocalNumberFormatStyle.current
     val editing = (state as? PocketEditorState.Edit)?.pocket
+    val initialCurrencyCode = editing?.effectiveCurrencyCode(primaryCurrency) ?: primaryCurrency.code
 
     var nameInput by remember(state) { mutableStateOf(editing?.name.orEmpty()) }
     var accountInput by remember(state) { mutableStateOf(editing?.description.orEmpty()) }
-    var balanceInput by remember(state) { mutableStateOf((editing?.balance ?: 0L).toString()) }
-    var targetInput by remember(state) { mutableStateOf(editing?.targetAmount?.toString().orEmpty()) }
+    var balanceInput by remember(state) {
+        mutableStateOf(
+            editing?.balance?.let {
+                SakuraCurrencyFormatter.formatMinorUnitsForInput(it, initialCurrencyCode)
+            }.orEmpty(),
+        )
+    }
+    var targetInput by remember(state) {
+        mutableStateOf(
+            editing?.targetAmount?.let {
+                SakuraCurrencyFormatter.formatMinorUnitsForInput(it, initialCurrencyCode)
+            }.orEmpty(),
+        )
+    }
     var walletType by remember(state) { mutableStateOf(editing?.walletType ?: PocketWalletType.BANK) }
     val defaultValasCode = remember(primaryCurrency) {
         SakuraCurrencyFormatter.valasCurrencies
@@ -824,10 +843,20 @@ private fun PocketEditorSheet(
             } else {
                 primaryCurrency.code
             }
+            val activeKeyboardType = if (SakuraCurrencyFormatter.supportsDecimals(activeCurrencyCode)) {
+                KeyboardType.Decimal
+            } else {
+                KeyboardType.Number
+            }
             OutlinedTextField(
                 value = balanceInput,
                 onValueChange = { raw ->
-                    balanceInput = raw.filter { it.isDigit() }
+                    balanceInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                        previousCanonical = balanceInput,
+                        newRaw = raw,
+                        currencyCode = activeCurrencyCode,
+                        numberFormat = numberFormat,
+                    )
                     errorMessage = null
                 },
                 label = {
@@ -835,7 +864,8 @@ private fun PocketEditorSheet(
                         "${if (editing == null) strings.pocketsInitialBalanceLabel else strings.pocketsBalanceLabel} ($activeCurrencyCode)",
                     )
                 },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = NominalVisualTransformation(numberFormat),
+                keyboardOptions = KeyboardOptions(keyboardType = activeKeyboardType),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -845,9 +875,17 @@ private fun PocketEditorSheet(
 
             OutlinedTextField(
                 value = targetInput,
-                onValueChange = { raw -> targetInput = raw.filter { it.isDigit() } },
+                onValueChange = { raw ->
+                    targetInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                        previousCanonical = targetInput,
+                        newRaw = raw,
+                        currencyCode = activeCurrencyCode,
+                        numberFormat = numberFormat,
+                    )
+                },
                 label = { Text("${strings.pocketsTargetLabel} ($activeCurrencyCode)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = NominalVisualTransformation(numberFormat),
+                keyboardOptions = KeyboardOptions(keyboardType = activeKeyboardType),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -935,8 +973,13 @@ private fun PocketEditorSheet(
 
                 Button(
                     onClick = {
-                        val parsedBalance = balanceInput.toLongOrNull() ?: 0L
-                        val parsedTarget = targetInput.takeIf { it.isNotBlank() }?.toLongOrNull()
+                        val parsedBalance = SakuraCurrencyFormatter.parseNominalInputToMinorUnits(
+                            balanceInput,
+                            activeCurrencyCode,
+                        ) ?: 0L
+                        val parsedTarget = targetInput.takeIf { it.isNotBlank() }?.let {
+                            SakuraCurrencyFormatter.parseNominalInputToMinorUnits(it, activeCurrencyCode)
+                        }
                         errorMessage = onSave(
                             nameInput,
                             accountInput,
@@ -1038,9 +1081,10 @@ private fun PocketTransferSheet(
         }
     }
 
-    val parsedAmount = amountInput.toLongOrNull() ?: 0L
+    val numberFormat = LocalNumberFormatStyle.current
+    val parsedAmount = SakuraCurrencyFormatter.parseNominalInputToMinorUnits(amountInput, fromCurrency) ?: 0L
     val convertedAmount = if (isCrossCurrency) {
-        rateQuote?.let { convertCurrencyAmount(parsedAmount, it.rate) } ?: 0L
+        rateQuote?.let { convertCurrencyAmount(parsedAmount, it.rate, fromCurrency, toCurrency) } ?: 0L
     } else {
         parsedAmount
     }
@@ -1102,11 +1146,23 @@ private fun PocketTransferSheet(
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { raw ->
-                    amountInput = raw.filter { it.isDigit() }
+                    amountInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                        previousCanonical = amountInput,
+                        newRaw = raw,
+                        currencyCode = fromCurrency,
+                        numberFormat = numberFormat,
+                    )
                     errorMessage = null
                 },
                 label = { Text("${strings.pocketsTransferAmount} ($fromCurrency)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = NominalVisualTransformation(numberFormat),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(fromCurrency)) {
+                        KeyboardType.Decimal
+                    } else {
+                        KeyboardType.Number
+                    },
+                ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -1152,7 +1208,7 @@ private fun PocketTransferSheet(
                             rateQuote != null -> {
                                 val quote = rateQuote!!
                                 val rateDisplay = "1 $fromCurrency = ${quote.rate} $toCurrency"
-                                val targetFormatted = SakuraCurrencyFormatter.format(convertedAmount, toCurrency)
+                                val targetFormatted = SakuraCurrencyFormatter.format(convertedAmount, toCurrency, numberFormat)
                                 Text(
                                     text = strings.pocketsTransferPreview(rateDisplay, targetFormatted),
                                     fontSize = 12.sp,
@@ -1274,7 +1330,7 @@ private fun PocketSelectorField(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         Text(
-                            text = SakuraCurrencyFormatter.format(selectedPocket.balance, selectedCode),
+                            text = SakuraCurrencyFormatter.format(selectedPocket.balance, selectedCode, LocalNumberFormatStyle.current),
                             fontSize = 12.sp,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1291,12 +1347,13 @@ private fun PocketSelectorField(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
+                val numberFormat = LocalNumberFormatStyle.current
                 pockets.forEach { pocket ->
                     val code = pocket.effectiveCurrencyCode(primaryCurrency)
                     DropdownMenuItem(
                         text = {
                             Text(
-                                text = "${pocket.name} • ${SakuraCurrencyFormatter.format(pocket.balance, code)}",
+                                text = "${pocket.name} • ${SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat)}",
                                 fontWeight = if (pocket.id == selectedPocket.id) FontWeight.Bold else FontWeight.Normal,
                             )
                         },

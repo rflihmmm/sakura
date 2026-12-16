@@ -18,6 +18,7 @@ object PreferenceKeys {
     const val LANGUAGE: String = "language"
     const val USER_NAME: String = "user_name"
     const val SUMMARY_NUMBER_FORMAT: String = "summary_number_format"
+    const val NUMBER_FORMAT: String = "number_format"
 }
 
 object SakuraDatabaseFactory {

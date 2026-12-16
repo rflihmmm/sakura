@@ -67,8 +67,10 @@ import id.rflihmmm.sakura.data.BudgetMutationResult
 import id.rflihmmm.sakura.data.CategoryItem
 import id.rflihmmm.sakura.data.CategoryType
 import id.rflihmmm.sakura.data.MonthlyBudgetSummary
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
+import id.rflihmmm.sakura.ui.components.NominalVisualTransformation
 import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleYearMonth
 import id.rflihmmm.sakura.data.TransactionItem
@@ -370,16 +372,17 @@ private fun BudgetSummaryCard(
                     }
                 }
 
+                val numberFormat = LocalNumberFormatStyle.current
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = SakuraCurrencyFormatter.format(summary.totalSpent, currencyCode),
+                        text = SakuraCurrencyFormatter.format(summary.totalSpent, currencyCode, numberFormat),
                         style = MaterialTheme.typography.headlineMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onPrimaryContainer,
                     )
                     Text(
                         text = strings.budgetsOfLimit(
-                            SakuraCurrencyFormatter.format(summary.totalLimit, currencyCode),
+                            SakuraCurrencyFormatter.format(summary.totalLimit, currencyCode, numberFormat),
                             summary.overallPercentage,
                         ),
                         style = MaterialTheme.typography.bodySmall,
@@ -399,12 +402,12 @@ private fun BudgetSummaryCard(
 
                 val noteText = if (summary.remainingAmount >= 0L) {
                     strings.budgetsRemainingSafe(
-                        SakuraCurrencyFormatter.format(summary.remainingAmount, currencyCode),
+                        SakuraCurrencyFormatter.format(summary.remainingAmount, currencyCode, numberFormat),
                         summary.remainingDaysInMonth,
                     )
                 } else {
                     strings.budgetsOverLimitNote(
-                        SakuraCurrencyFormatter.format(abs(summary.remainingAmount), currencyCode),
+                        SakuraCurrencyFormatter.format(abs(summary.remainingAmount), currencyCode, numberFormat),
                     )
                 }
 
@@ -544,9 +547,10 @@ private fun BudgetCategoryCard(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    val numberFormat = LocalNumberFormatStyle.current
                     Text(
-                        text = "${SakuraCurrencyFormatter.format(item.spentAmount, currencyCode)} / ${
-                            SakuraCurrencyFormatter.format(item.entry.limitAmount, currencyCode)
+                        text = "${SakuraCurrencyFormatter.format(item.spentAmount, currencyCode, numberFormat)} / ${
+                            SakuraCurrencyFormatter.format(item.entry.limitAmount, currencyCode, numberFormat)
                         }",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -687,15 +691,28 @@ private fun AddBudgetSheet(
                     }
                 }
 
+                val numberFormat = LocalNumberFormatStyle.current
                 OutlinedTextField(
                     value = limitInput,
                     onValueChange = { raw ->
-                        limitInput = raw.filter { it.isDigit() }
+                        limitInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                            previousCanonical = limitInput,
+                            newRaw = raw,
+                            currencyCode = currencyCode,
+                            numberFormat = numberFormat,
+                        )
                         errorMessage = null
                     },
                     label = { Text("${strings.budgetsLimitAmountLabel} ($currencyCode)") },
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    visualTransformation = NominalVisualTransformation(numberFormat),
+                    keyboardOptions = KeyboardOptions(
+                        keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(currencyCode)) {
+                            KeyboardType.Decimal
+                        } else {
+                            KeyboardType.Number
+                        },
+                    ),
                     shape = RoundedCornerShape(18.dp),
                     modifier = Modifier.fillMaxWidth(),
                 )
@@ -717,7 +734,7 @@ private fun AddBudgetSheet(
                 Button(
                     onClick = {
                         val catId = selectedCategoryId
-                        val limit = limitInput.toLongOrNull() ?: 0L
+                        val limit = SakuraCurrencyFormatter.parseNominalInputToMinorUnits(limitInput, currencyCode) ?: 0L
                         when {
                             catId == null -> errorMessage = strings.budgetsErrorSelectCategory
                             limit <= 0L -> errorMessage = strings.budgetsErrorInvalidLimit
@@ -744,7 +761,10 @@ private fun EditBudgetSheet(
     onDelete: () -> Unit,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    var limitInput by remember(item) { mutableStateOf(item.entry.limitAmount.toString()) }
+    val numberFormat = LocalNumberFormatStyle.current
+    var limitInput by remember(item) {
+        mutableStateOf(SakuraCurrencyFormatter.formatMinorUnitsForInput(item.entry.limitAmount, currencyCode))
+    }
     var thresholdPct by remember(item) { mutableStateOf(item.entry.alertThresholdPct) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -779,8 +799,8 @@ private fun EditBudgetSheet(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        text = "${SakuraCurrencyFormatter.format(item.spentAmount, currencyCode)} / ${
-                            SakuraCurrencyFormatter.format(item.entry.limitAmount, currencyCode)
+                        text = "${SakuraCurrencyFormatter.format(item.spentAmount, currencyCode, numberFormat)} / ${
+                            SakuraCurrencyFormatter.format(item.entry.limitAmount, currencyCode, numberFormat)
                         } (${item.percentage}%)",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -825,7 +845,7 @@ private fun EditBudgetSheet(
                                     modifier = Modifier.padding(end = 8.dp),
                                 )
                                 Text(
-                                    text = SakuraCurrencyFormatter.format(sub.amount, currencyCode),
+                                    text = SakuraCurrencyFormatter.format(sub.amount, currencyCode, numberFormat),
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     color = MaterialTheme.colorScheme.onSurface,
@@ -839,12 +859,24 @@ private fun EditBudgetSheet(
             OutlinedTextField(
                 value = limitInput,
                 onValueChange = { raw ->
-                    limitInput = raw.filter { it.isDigit() }
+                    limitInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                        previousCanonical = limitInput,
+                        newRaw = raw,
+                        currencyCode = currencyCode,
+                        numberFormat = numberFormat,
+                    )
                     errorMessage = null
                 },
                 label = { Text("${strings.budgetsLimitAmountLabel} ($currencyCode)") },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = NominalVisualTransformation(numberFormat),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(currencyCode)) {
+                        KeyboardType.Decimal
+                    } else {
+                        KeyboardType.Number
+                    },
+                ),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
@@ -879,7 +911,7 @@ private fun EditBudgetSheet(
                 }
                 Button(
                     onClick = {
-                        val limit = limitInput.toLongOrNull() ?: 0L
+                        val limit = SakuraCurrencyFormatter.parseNominalInputToMinorUnits(limitInput, currencyCode) ?: 0L
                         if (limit <= 0L) {
                             errorMessage = strings.budgetsErrorInvalidLimit
                         } else {

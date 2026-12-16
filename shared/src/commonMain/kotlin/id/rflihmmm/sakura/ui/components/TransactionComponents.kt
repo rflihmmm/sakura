@@ -62,6 +62,7 @@ import id.rflihmmm.sakura.data.ExchangeRateClient
 import id.rflihmmm.sakura.data.ExchangeRateQuote
 import id.rflihmmm.sakura.data.PocketItem
 import id.rflihmmm.sakura.data.SakuraCurrency
+import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleDate
@@ -82,8 +83,9 @@ fun TransactionRowCard(
     onClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
+    val numberFormat = LocalNumberFormatStyle.current
     val currencyCode = transaction.effectiveCurrencyCode(primaryCurrency)
-    val formattedRaw = SakuraCurrencyFormatter.format(transaction.amount, currencyCode)
+    val formattedRaw = SakuraCurrencyFormatter.format(transaction.amount, currencyCode, numberFormat)
     val (amountText, amountColor) = when (transaction.type) {
         TransactionType.EXPENSE -> "-$formattedRaw" to MaterialTheme.colorScheme.error
         TransactionType.INCOME -> "+$formattedRaw" to MaterialTheme.colorScheme.tertiary
@@ -214,6 +216,7 @@ fun RecordTransactionSheet(
     onDelete: ((id: Long) -> TransactionMutationResult)? = null,
 ) {
     val strings = sakuraStrings()
+    val numberFormat = LocalNumberFormatStyle.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val activePockets = remember(pockets) { pockets.filter { !it.isArchived } }
     if (activePockets.isEmpty()) return
@@ -221,8 +224,21 @@ fun RecordTransactionSheet(
     var selectedType by remember(editingTransaction, initialType) {
         mutableStateOf(editingTransaction?.type ?: initialType)
     }
+    var fromPocket by remember(editingTransaction, activePockets) {
+        mutableStateOf(
+            editingTransaction?.let { tx -> activePockets.firstOrNull { it.id == tx.pocketId } }
+                ?: activePockets.first(),
+        )
+    }
     var amountInput by remember(editingTransaction) {
-        mutableStateOf(editingTransaction?.amount?.toString().orEmpty())
+        mutableStateOf(
+            editingTransaction?.let { tx ->
+                SakuraCurrencyFormatter.formatMinorUnitsForInput(
+                    tx.amount,
+                    tx.effectiveCurrencyCode(primaryCurrency),
+                )
+            }.orEmpty(),
+        )
     }
     var selectedDate by remember(editingTransaction, initialDate) {
         mutableStateOf(
@@ -237,12 +253,6 @@ fun RecordTransactionSheet(
     var selectedMinute by remember(editingTransaction) { mutableStateOf(initialTime.second) }
     var noteInput by remember(editingTransaction) {
         mutableStateOf(editingTransaction?.note.orEmpty())
-    }
-    var fromPocket by remember(editingTransaction, activePockets) {
-        mutableStateOf(
-            editingTransaction?.let { tx -> activePockets.firstOrNull { it.id == tx.pocketId } }
-                ?: activePockets.first(),
-        )
     }
     var toPocket by remember(editingTransaction, activePockets) {
         mutableStateOf(
@@ -306,9 +316,9 @@ fun RecordTransactionSheet(
         }
     }
 
-    val parsedAmount = amountInput.toLongOrNull() ?: 0L
+    val parsedAmount = SakuraCurrencyFormatter.parseNominalInputToMinorUnits(amountInput, fromCurrency) ?: 0L
     val convertedAmount = if (isCrossCurrencyTransfer) {
-        rateQuote?.let { convertCurrencyAmount(parsedAmount, it.rate) } ?: 0L
+        rateQuote?.let { convertCurrencyAmount(parsedAmount, it.rate, fromCurrency, toCurrency) } ?: 0L
     } else {
         parsedAmount
     }
@@ -362,11 +372,23 @@ fun RecordTransactionSheet(
             OutlinedTextField(
                 value = amountInput,
                 onValueChange = { raw ->
-                    amountInput = raw.filter { it.isDigit() }
+                    amountInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                        previousCanonical = amountInput,
+                        newRaw = raw,
+                        currencyCode = fromCurrency,
+                        numberFormat = numberFormat,
+                    )
                     errorMessage = null
                 },
                 label = { Text("${strings.txAmountLabel} ($fromCurrency)") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = NominalVisualTransformation(numberFormat),
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(fromCurrency)) {
+                        KeyboardType.Decimal
+                    } else {
+                        KeyboardType.Number
+                    },
+                ),
                 singleLine = true,
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -524,7 +546,7 @@ fun RecordTransactionSheet(
                             rateQuote != null -> {
                                 val quote = rateQuote!!
                                 val rateDisplay = "1 $fromCurrency = ${quote.rate} $toCurrency"
-                                val targetFormatted = SakuraCurrencyFormatter.format(convertedAmount, toCurrency)
+                                val targetFormatted = SakuraCurrencyFormatter.format(convertedAmount, toCurrency, numberFormat)
                                 Text(
                                     text = strings.pocketsTransferPreview(rateDisplay, targetFormatted),
                                     fontSize = 12.sp,
@@ -781,11 +803,12 @@ private fun CompactPocketDropdown(
                 expanded = expanded,
                 onDismissRequest = { expanded = false },
             ) {
+                val numberFormat = LocalNumberFormatStyle.current
                 pockets.forEach { pocket ->
                     val code = pocket.effectiveCurrencyCode(primaryCurrency)
                     DropdownMenuItem(
                         text = {
-                            Text("${pocket.name} (${SakuraCurrencyFormatter.format(pocket.balance, code)})")
+                            Text("${pocket.name} (${SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat)})")
                         },
                         onClick = {
                             expanded = false

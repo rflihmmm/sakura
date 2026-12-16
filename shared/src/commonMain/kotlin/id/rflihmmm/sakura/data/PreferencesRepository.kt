@@ -1,9 +1,11 @@
 package id.rflihmmm.sakura.data
 
+import androidx.compose.runtime.staticCompositionLocalOf
 import id.rflihmmm.sakura.db.PreferenceKeys
 import id.rflihmmm.sakura.db.SakuraDatabase
 import id.rflihmmm.sakura.i18n.AppLanguage
 import id.rflihmmm.sakura.platform.AppIconVariant
+import id.rflihmmm.sakura.platform.getSystemLanguageCode
 import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -34,6 +36,33 @@ enum class SummaryNumberFormat(val key: String, val displayLabel: String) {
     }
 }
 
+enum class NumberFormatStyle(
+    val key: String,
+    val thousandsSeparator: Char,
+    val decimalSeparator: Char,
+) {
+    INDONESIA(key = "id", thousandsSeparator = '.', decimalSeparator = ','),
+    US(key = "us", thousandsSeparator = ',', decimalSeparator = '.');
+
+    companion object {
+        fun fromKey(key: String?): NumberFormatStyle? {
+            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) }
+        }
+
+        fun resolveDefault(language: AppLanguage, systemLanguageCode: String): NumberFormatStyle {
+            return if (language == AppLanguage.ID ||
+                systemLanguageCode.lowercase().take(2) in setOf("id", "in")
+            ) {
+                INDONESIA
+            } else {
+                US
+            }
+        }
+    }
+}
+
+val LocalNumberFormatStyle = staticCompositionLocalOf { NumberFormatStyle.US }
+
 data class SakuraPreferences(
     val userName: String = "Rafli",
     val themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
@@ -42,6 +71,7 @@ data class SakuraPreferences(
     val language: AppLanguage = AppLanguage.EN,
     val currency: SakuraCurrency = SakuraCurrency.IDR,
     val summaryNumberFormat: SummaryNumberFormat = SummaryNumberFormat.RB_JT_M,
+    val numberFormat: NumberFormatStyle = NumberFormatStyle.US,
     val reminderEnabled: Boolean = true,
     val reminderTime: String = "20:00",
 )
@@ -49,6 +79,7 @@ data class SakuraPreferences(
 class PreferencesRepository(
     private val database: SakuraDatabase?,
     private val nowProvider: () -> Long = { 0L },
+    private val systemLanguageProvider: () -> String = { getSystemLanguageCode() },
 ) {
     private val _state = MutableStateFlow(loadInitial())
     val state: StateFlow<SakuraPreferences> = _state.asStateFlow()
@@ -59,6 +90,10 @@ class PreferencesRepository(
             .executeAsList()
             .associate { it.pref_key to it.pref_value }
 
+        val language = AppLanguage.fromCode(map[PreferenceKeys.LANGUAGE])
+        val numberFormat = NumberFormatStyle.fromKey(map[PreferenceKeys.NUMBER_FORMAT])
+            ?: NumberFormatStyle.resolveDefault(language, systemLanguageProvider())
+
         return SakuraPreferences(
             userName = map[PreferenceKeys.USER_NAME]?.takeIf { it.isNotBlank() } ?: "Rafli",
             themeColor = SakuraThemeColor.fromKey(map[PreferenceKeys.THEME_COLOR]),
@@ -68,9 +103,10 @@ class PreferencesRepository(
                 else -> null
             },
             appIconVariant = AppIconVariant.fromKey(map[PreferenceKeys.APP_ICON_VARIANT]),
-            language = AppLanguage.fromCode(map[PreferenceKeys.LANGUAGE]),
+            language = language,
             currency = SakuraCurrency.fromCode(map[PreferenceKeys.CURRENCY_CODE]),
             summaryNumberFormat = SummaryNumberFormat.fromKey(map[PreferenceKeys.SUMMARY_NUMBER_FORMAT]),
+            numberFormat = numberFormat,
             reminderEnabled = map[PreferenceKeys.REMINDER_ENABLED] != "false",
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
         )
@@ -107,7 +143,17 @@ class PreferencesRepository(
 
     fun setLanguage(language: AppLanguage) {
         persist(PreferenceKeys.LANGUAGE, language.code)
-        _state.update { it.copy(language = language) }
+        val hasExplicitNumberFormat = database?.sakuraDatabaseQueries
+            ?.selectPreference(PreferenceKeys.NUMBER_FORMAT)
+            ?.executeAsOneOrNull() != null
+        _state.update { current ->
+            val updatedFormat = if (hasExplicitNumberFormat) {
+                current.numberFormat
+            } else {
+                NumberFormatStyle.resolveDefault(language, systemLanguageProvider())
+            }
+            current.copy(language = language, numberFormat = updatedFormat)
+        }
     }
 
     fun setCurrency(currency: SakuraCurrency) {
@@ -118,6 +164,11 @@ class PreferencesRepository(
     fun setSummaryNumberFormat(format: SummaryNumberFormat) {
         persist(PreferenceKeys.SUMMARY_NUMBER_FORMAT, format.key)
         _state.update { it.copy(summaryNumberFormat = format) }
+    }
+
+    fun setNumberFormat(style: NumberFormatStyle) {
+        persist(PreferenceKeys.NUMBER_FORMAT, style.key)
+        _state.update { it.copy(numberFormat = style) }
     }
 
     fun setReminderEnabled(enabled: Boolean) {

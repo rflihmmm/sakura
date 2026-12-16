@@ -49,7 +49,15 @@ fun parseFrankfurterResponse(
     )
 }
 
-fun convertCurrencyAmount(sourceAmount: Long, rate: Double): Long {
+fun convertCurrencyAmount(
+    sourceAmount: Long,
+    rate: Double,
+    fromCurrency: String = "IDR",
+    toCurrency: String = "IDR",
+): Long {
     if (sourceAmount <= 0L || rate <= 0.0) return 0L
-    return (sourceAmount.toDouble() * rate).roundToLong()
+    val fromScale = SakuraCurrencyFormatter.minorUnitScale(fromCurrency).toDouble()
+    val toScale = SakuraCurrencyFormatter.minorUnitScale(toCurrency).toDouble()
+    val majorSource = sourceAmount.toDouble() / fromScale
+    return (majorSource * rate * toScale).roundToLong()
 }

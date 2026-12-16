@@ -41,6 +41,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.rflihmmm.sakura.data.NumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraPreferences
 import id.rflihmmm.sakura.data.SummaryNumberFormat
@@ -76,6 +77,7 @@ fun SettingsScreen(
     onOpenCategories: () -> Unit,
     onCurrencyChange: (SakuraCurrency) -> Unit,
     onSummaryNumberFormatChange: (SummaryNumberFormat) -> Unit,
+    onNumberFormatChange: (NumberFormatStyle) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (String) -> Unit,
     modifier: Modifier = Modifier,
@@ -198,6 +200,19 @@ fun SettingsScreen(
                         selectedOption = preferences.summaryNumberFormat,
                         optionLabel = { it.displayLabel },
                         onSelectOption = onSummaryNumberFormatChange,
+                    )
+                    SakuraRowDivider()
+                    SakuraDropdownRow(
+                        label = strings.settingsNumberFormat,
+                        options = NumberFormatStyle.entries,
+                        selectedOption = preferences.numberFormat,
+                        optionLabel = { style ->
+                            when (style) {
+                                NumberFormatStyle.INDONESIA -> strings.numberFormatIndonesia
+                                NumberFormatStyle.US -> strings.numberFormatUs
+                            }
+                        },
+                        onSelectOption = onNumberFormatChange,
                     )
                 }
             }

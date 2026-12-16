@@ -1,0 +1,28 @@
+-- Migration 4 -> 5:
+-- Convert existing whole-unit monetary amounts to minor units (x100) for
+-- currencies that use 2 decimal places (USD, SGD, EUR, GBP, AUD, MYR).
+-- IDR and JPY remain scale 1 (no decimal minor units).
+
+UPDATE transactions
+SET amount = amount * 100
+WHERE UPPER(COALESCE(
+    (SELECT p.currency_code FROM pockets p WHERE p.id = transactions.pocket_id),
+    (SELECT pref_value FROM app_preferences WHERE pref_key = 'currency_code'),
+    'IDR'
+)) IN ('USD', 'SGD', 'EUR', 'GBP', 'AUD', 'MYR');
+
+UPDATE pockets
+SET balance = balance * 100,
+    target_amount = CASE WHEN target_amount IS NOT NULL THEN target_amount * 100 ELSE NULL END
+WHERE UPPER(COALESCE(
+    currency_code,
+    (SELECT pref_value FROM app_preferences WHERE pref_key = 'currency_code'),
+    'IDR'
+)) IN ('USD', 'SGD', 'EUR', 'GBP', 'AUD', 'MYR');
+
+UPDATE budgets
+SET limit_amount = limit_amount * 100
+WHERE UPPER(COALESCE(
+    (SELECT pref_value FROM app_preferences WHERE pref_key = 'currency_code'),
+    'IDR'
+)) IN ('USD', 'SGD', 'EUR', 'GBP', 'AUD', 'MYR');
