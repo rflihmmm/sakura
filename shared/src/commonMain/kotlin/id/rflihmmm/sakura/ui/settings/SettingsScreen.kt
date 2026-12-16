@@ -40,11 +40,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.text.KeyboardOptions
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.NumberFormatStyle
+import id.rflihmmm.sakura.data.parseReminderTime
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraPreferences
 import id.rflihmmm.sakura.data.SummaryNumberFormat
@@ -235,6 +238,7 @@ fun SettingsScreen(
                         subtitle = strings.settingsReminderSub,
                         badgeText = preferences.reminderTime,
                         onBadgeClick = { showReminderTimeDialog = true },
+                        badgeEnabled = preferences.reminderEnabled,
                         checked = preferences.reminderEnabled,
                         onCheckedChange = onReminderEnabledChange,
                     )
@@ -587,39 +591,38 @@ private fun ReminderTimeSelectionDialog(
     onSelect: (String) -> Unit,
 ) {
     val strings = sakuraStrings()
-    val presets = listOf("08:00", "12:00", "18:00", "20:00", "21:00")
+    var draftTime by remember(currentTime) { mutableStateOf(currentTime) }
+    val validTime = parseReminderTime(draftTime) != null
 
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(strings.settingsReminderTimeTitle) },
         text = {
-            Column {
-                presets.forEach { time ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable { onSelect(time) }
-                            .padding(vertical = 6.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(
-                            selected = time == currentTime,
-                            onClick = { onSelect(time) },
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = time,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                        )
-                    }
-                }
+            OutlinedTextField(
+                value = draftTime,
+                onValueChange = { draftTime = it.take(5) },
+                singleLine = true,
+                label = { Text(strings.settingsReminderTimeLabel) },
+                placeholder = { Text("20:00") },
+                supportingText = {
+                    Text(if (validTime) strings.settingsReminderTimeHint else strings.settingsReminderTimeInvalid)
+                },
+                isError = draftTime.isNotEmpty() && !validTime,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                shape = RoundedCornerShape(16.dp),
+            )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(strings.actionCancel)
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(strings.actionClose)
+            TextButton(
+                onClick = { onSelect(draftTime) },
+                enabled = validTime,
+            ) {
+                Text(strings.actionSave)
             }
         },
     )

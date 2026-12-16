@@ -213,6 +213,7 @@ fun SakuraSwitchRow(
     subtitle: String? = null,
     badgeText: String? = null,
     onBadgeClick: (() -> Unit)? = null,
+    badgeEnabled: Boolean = true,
 ) {
     Row(
         modifier = modifier
@@ -240,9 +241,11 @@ fun SakuraSwitchRow(
         if (badgeText != null) {
             SakuraPillBadge(
                 text = badgeText,
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                onClick = onBadgeClick,
+                containerColor = if (badgeEnabled) MaterialTheme.colorScheme.primaryContainer
+                else MaterialTheme.colorScheme.surfaceContainerHighest,
+                contentColor = if (badgeEnabled) MaterialTheme.colorScheme.onPrimaryContainer
+                else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f),
+                onClick = onBadgeClick?.takeIf { badgeEnabled },
             )
             Spacer(modifier = Modifier.width(10.dp))
         }
