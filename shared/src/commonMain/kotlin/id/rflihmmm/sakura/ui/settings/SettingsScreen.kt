@@ -23,12 +23,15 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -40,13 +43,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.foundation.text.KeyboardOptions
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.NumberFormatStyle
+import id.rflihmmm.sakura.data.ReminderTime
 import id.rflihmmm.sakura.data.parseReminderTime
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraPreferences
@@ -584,6 +586,7 @@ private fun CurrencySelectionDialog(
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReminderTimeSelectionDialog(
     currentTime: String,
@@ -591,26 +594,25 @@ private fun ReminderTimeSelectionDialog(
     onSelect: (String) -> Unit,
 ) {
     val strings = sakuraStrings()
-    var draftTime by remember(currentTime) { mutableStateOf(currentTime) }
-    val validTime = parseReminderTime(draftTime) != null
+    val initialTime = remember(currentTime) {
+        parseReminderTime(currentTime) ?: ReminderTime(hour = 20, minute = 0)
+    }
+    val timePickerState = rememberTimePickerState(
+        initialHour = initialTime.hour,
+        initialMinute = initialTime.minute,
+        is24Hour = true,
+    )
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(strings.settingsReminderTimeTitle) },
+        title = { Text(strings.settingsReminderTimeTitle, fontWeight = FontWeight.Bold) },
         text = {
-            OutlinedTextField(
-                value = draftTime,
-                onValueChange = { draftTime = it.take(5) },
-                singleLine = true,
-                label = { Text(strings.settingsReminderTimeLabel) },
-                placeholder = { Text("20:00") },
-                supportingText = {
-                    Text(if (validTime) strings.settingsReminderTimeHint else strings.settingsReminderTimeInvalid)
-                },
-                isError = draftTime.isNotEmpty() && !validTime,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
-                shape = RoundedCornerShape(16.dp),
-            )
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
+                TimePicker(state = timePickerState)
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
@@ -619,10 +621,14 @@ private fun ReminderTimeSelectionDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { onSelect(draftTime) },
-                enabled = validTime,
+                onClick = {
+                    val formatted = "${timePickerState.hour.toString().padStart(2, '0')}:${
+                        timePickerState.minute.toString().padStart(2, '0')
+                    }"
+                    onSelect(formatted)
+                },
             ) {
-                Text(strings.actionSave)
+                Text(strings.actionSave, fontWeight = FontWeight.Bold)
             }
         },
     )
