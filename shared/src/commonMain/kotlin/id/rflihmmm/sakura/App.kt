@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.dp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.BackupRepository
+import id.rflihmmm.sakura.data.BudgetAggregator
 import id.rflihmmm.sakura.data.BudgetRepository
 import id.rflihmmm.sakura.data.CategoryRepository
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
@@ -47,6 +48,7 @@ import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraDateTime
 import id.rflihmmm.sakura.data.SimpleDate
+import id.rflihmmm.sakura.data.SimpleYearMonth
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.TransactionRepository
 import id.rflihmmm.sakura.data.TransactionType
@@ -337,16 +339,45 @@ fun App(
                                 ) { destination ->
                                     when (destination) {
                                         SakuraDestination.HOME -> {
+                                            val today = remember(txMutationTick, budgetMutationTick) {
+                                                SakuraDateTime.today()
+                                            }
+                                            val currentMonth = remember(today) {
+                                                SimpleYearMonth(today.year, today.month)
+                                            }
+                                            val currentMonthBudgetSummary = remember(
+                                                currentMonth,
+                                                categories,
+                                                preferences.currency,
+                                                txMutationTick,
+                                                budgetMutationTick,
+                                            ) {
+                                                val monthBudgets = budgetRepository.budgetsForMonth(currentMonth)
+                                                val monthTransactions = transactionRepository.transactionsForMonth(
+                                                    currentMonth.year,
+                                                    currentMonth.month,
+                                                )
+                                                BudgetAggregator.summarizeMonth(
+                                                    yearMonth = currentMonth,
+                                                    budgets = monthBudgets,
+                                                    monthTransactions = monthTransactions,
+                                                    categories = categories,
+                                                    primaryCurrency = preferences.currency,
+                                                    today = today,
+                                                )
+                                            }
                                             HomeScreen(
                                                 modifier = Modifier.padding(bottom = innerPadding.calculateBottomPadding()),
                                                 userName = preferences.userName,
                                                 pocketItems = pockets,
                                                 recentTransactions = recentTransactions,
                                                 primaryCurrency = preferences.currency,
+                                                monthlyBudgetSummary = currentMonthBudgetSummary,
                                                 onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
                                                 onQuickAddClick = {
                                                     txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
                                                 },
+                                                onRemainingPlanClick = { selectedDestination = SakuraDestination.BUDGETS },
                                                 onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
                                                 onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
                                                 onTransactionClick = { tx ->

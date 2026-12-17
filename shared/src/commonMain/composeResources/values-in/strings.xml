@@ -10,8 +10,10 @@
 
     <!-- Home -->
     <string name="home_greeting">Halo, %1$s</string>
-    <string name="home_total_balance">Total Saku &amp; Rancangan</string>
+    <string name="home_total_balance">Total Saldo Saku</string>
     <string name="home_remaining_plan">Sisa Rancangan: %1$s</string>
+    <string name="home_over_plan">Melebihi Rancangan: %1$s</string>
+    <string name="home_no_plan">Belum ada Rancangan • Atur</string>
     <string name="home_quick_add">+ Catat Cepat</string>
     <string name="home_transfer">Pindah Saku</string>
     <string name="home_my_pockets">Saku Saya</string>

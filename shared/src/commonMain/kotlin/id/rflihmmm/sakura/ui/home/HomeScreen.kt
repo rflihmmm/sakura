@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import dev.vicart.compose.material.symbols.SymbolIcon
+import id.rflihmmm.sakura.data.MonthlyBudgetSummary
 import id.rflihmmm.sakura.data.PocketItem
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.PocketWalletType
@@ -48,6 +49,7 @@ import id.rflihmmm.sakura.data.computePocketSummary
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.ui.components.TransactionRowCard
 import id.rflihmmm.sakura.ui.components.resolveCategoryColors
+import kotlin.math.abs
 
 data class HomePocketPreview(
     val name: String,
@@ -76,8 +78,10 @@ fun HomeScreen(
     primaryCurrency: SakuraCurrency = SakuraCurrency.IDR,
     totalBalance: String = "Rp 14.850.000",
     remainingPlan: String = "Rp 1.420.000",
+    monthlyBudgetSummary: MonthlyBudgetSummary? = null,
     onSettingsClick: () -> Unit = {},
     onQuickAddClick: () -> Unit = {},
+    onRemainingPlanClick: () -> Unit = {},
     onManagePocketsClick: () -> Unit = {},
     onSeeAllTransactionsClick: () -> Unit = {},
     onTransactionClick: (TransactionItem) -> Unit = {},
@@ -187,6 +191,9 @@ fun HomeScreen(
             HeroBalanceCard(
                 totalBalance = resolvedTotalBalance,
                 remainingPlan = remainingPlan,
+                monthlyBudgetSummary = monthlyBudgetSummary,
+                primaryCurrency = primaryCurrency,
+                onRemainingPlanClick = onRemainingPlanClick,
                 onQuickAddClick = onQuickAddClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
@@ -328,16 +335,60 @@ private fun HomeTopBar(
 private fun HeroBalanceCard(
     totalBalance: String,
     remainingPlan: String,
+    monthlyBudgetSummary: MonthlyBudgetSummary?,
+    primaryCurrency: SakuraCurrency,
+    onRemainingPlanClick: () -> Unit,
     onQuickAddClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = sakuraStrings()
+    val numberFormat = LocalNumberFormatStyle.current
     val heroBrush = Brush.linearGradient(
         colors = listOf(
             MaterialTheme.colorScheme.primaryContainer,
             MaterialTheme.colorScheme.primary.copy(alpha = 0.28f),
         ),
     )
+
+    val (pillText, pillContainerColor, pillContentColor) = when {
+        monthlyBudgetSummary == null -> Triple(
+            strings.homeRemainingPlan(remainingPlan),
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.onSurface,
+        )
+
+        monthlyBudgetSummary.items.isEmpty() -> Triple(
+            strings.homeNoPlan,
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.onSurface,
+        )
+
+        monthlyBudgetSummary.remainingAmount < 0L -> {
+            val overAmount = SakuraCurrencyFormatter.format(
+                abs(monthlyBudgetSummary.remainingAmount),
+                primaryCurrency.code,
+                numberFormat,
+            )
+            Triple(
+                strings.homeOverPlan(overAmount),
+                MaterialTheme.colorScheme.errorContainer,
+                MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+
+        else -> {
+            val remainingAmount = SakuraCurrencyFormatter.format(
+                monthlyBudgetSummary.remainingAmount,
+                primaryCurrency.code,
+                numberFormat,
+            )
+            Triple(
+                strings.homeRemainingPlan(remainingAmount),
+                MaterialTheme.colorScheme.surface,
+                MaterialTheme.colorScheme.onSurface,
+            )
+        }
+    }
 
     Surface(
         shape = RoundedCornerShape(32.dp),
@@ -387,17 +438,30 @@ private fun HeroBalanceCard(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
-                    color = MaterialTheme.colorScheme.surface,
-                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    color = pillContainerColor,
+                    contentColor = pillContentColor,
                     shape = CircleShape,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .clickable(onClick = onRemainingPlanClick),
                 ) {
-                    Text(
-                        text = strings.homeRemainingPlan(remainingPlan),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
+                    ) {
+                        Text(
+                            text = pillText,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = pillContentColor,
+                        )
+                        MaterialSymbol.Outlined.Rounded(
+                            icon = MaterialSymbols.CHEVRON_RIGHT,
+                            size = 14.dp,
+                            tint = pillContentColor,
+                        )
+                    }
                 }
                 Spacer(modifier = Modifier.height(16.dp))
                 HeroPillButton(

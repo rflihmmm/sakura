@@ -10,8 +10,10 @@
 
     <!-- Home -->
     <string name="home_greeting">Hello, %1$s</string>
-    <string name="home_total_balance">Total Pockets &amp; Plan</string>
+    <string name="home_total_balance">Total Pocket Balance</string>
     <string name="home_remaining_plan">Remaining Plan: %1$s</string>
+    <string name="home_over_plan">Over Plan: %1$s</string>
+    <string name="home_no_plan">No plan yet • Set up</string>
     <string name="home_quick_add">+ Quick Add</string>
     <string name="home_transfer">Move Pocket</string>
     <string name="home_my_pockets">My Pockets</string>
