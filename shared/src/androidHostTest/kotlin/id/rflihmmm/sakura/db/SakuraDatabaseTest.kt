@@ -1,6 +1,7 @@
 package id.rflihmmm.sakura.db
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import id.rflihmmm.sakura.data.BackupRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.i18n.AppLanguage
@@ -161,5 +162,80 @@ class SakuraDatabaseTest {
         assertEquals(SakuraCurrency.USD, reloaded.currency)
         assertEquals(false, reloaded.reminderEnabled)
         assertEquals("08:00", reloaded.reminderTime)
+    }
+
+    @Test
+    fun backupRepositoryRoundTripsAllTablesAndRejectsInvalidJson() {
+        val sourceDb = createInMemoryDatabase()
+        val now = 1_765_700_010_000L
+        val sourceQueries = sourceDb.sakuraDatabaseQueries
+
+        sourceQueries.insertPocket(
+            name = "Backup Pocket",
+            description = "Savings",
+            balance = 250_000L,
+            target_amount = 1_000_000L,
+            color_token = "primary",
+            icon_key = "savings",
+            is_primary = 1L,
+            sort_order = 0L,
+            created_at = now,
+            updated_at = now,
+            wallet_type = "BANK",
+            currency_code = "IDR",
+        )
+        val pocketId = sourceQueries.lastInsertPocketId().executeAsOne()
+
+        sourceQueries.insertCategory(
+            name = "Snacks",
+            type = "EXPENSE",
+            icon_key = "coffee",
+            color_token = "primary",
+            is_default = 0L,
+            sort_order = 1L,
+            created_at = now,
+            parent_id = null,
+        )
+        val categoryId = sourceQueries.lastInsertPocketId().executeAsOne()
+
+        sourceQueries.insertTransaction(
+            type = "EXPENSE",
+            amount = 35_000L,
+            pocket_id = pocketId,
+            to_pocket_id = null,
+            category_id = categoryId,
+            occurred_at = now,
+            note = "Matcha \"latte\"",
+            created_at = now,
+            updated_at = now,
+        )
+        sourceQueries.insertBudgetOrIgnore(
+            category_id = categoryId,
+            month_key = "2026-12",
+            limit_amount = 300_000L,
+            alert_threshold_pct = 85L,
+            created_at = now,
+            updated_at = now,
+        )
+        PreferencesRepository(sourceDb, nowProvider = { now }).setUserName("Restored User")
+
+        val sourceBackup = BackupRepository(sourceDb)
+        val json = sourceBackup.exportToJson(now).getOrThrow()
+
+        val targetDb = createInMemoryDatabase()
+        val targetBackup = BackupRepository(targetDb)
+        val parsed = targetBackup.parseAndValidate(json).getOrThrow()
+        assertEquals(sourceQueries.selectAllPockets().executeAsList().size, parsed.pockets.size)
+        assertEquals(sourceQueries.selectAllTransactionsForBackup().executeAsList().size, parsed.transactions.size)
+
+        targetBackup.restoreSnapshot(parsed).getOrThrow()
+        val targetQueries = targetDb.sakuraDatabaseQueries
+        assertEquals("Restored User", PreferencesRepository(targetDb).state.value.userName)
+        assertEquals(1, targetQueries.selectAllTransactionsForBackup().executeAsList().size)
+        assertEquals("Matcha \"latte\"", targetQueries.selectAllTransactionsForBackup().executeAsList().first().note)
+        assertEquals(1, targetQueries.selectAllBudgetsForBackup().executeAsList().size)
+
+        assertTrue(targetBackup.parseAndValidate("{\"schemaVersion\":999}").isFailure)
+        assertTrue(targetBackup.parseAndValidate("not-json").isFailure)
     }
 }

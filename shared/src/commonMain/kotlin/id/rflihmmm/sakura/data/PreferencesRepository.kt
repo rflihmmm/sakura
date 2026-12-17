@@ -82,6 +82,10 @@ class PreferencesRepository(
     private val _state = MutableStateFlow(loadInitial())
     val state: StateFlow<SakuraPreferences> = _state.asStateFlow()
 
+    fun reload() {
+        _state.value = loadInitial()
+    }
+
     private fun loadInitial(): SakuraPreferences {
         val queries = database?.sakuraDatabaseQueries ?: return SakuraPreferences()
         val map = queries.selectAllPreferences()

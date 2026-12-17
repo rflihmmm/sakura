@@ -315,3 +315,41 @@ VALUES (?, ?, ?);
 insertPreferenceIfAbsent:
 INSERT OR IGNORE INTO app_preferences(pref_key, pref_value, updated_at)
 VALUES (?, ?, ?);
+
+-- Backup & Restore queries
+selectAllTransactionsForBackup:
+SELECT * FROM transactions ORDER BY id ASC;
+
+selectAllBudgetsForBackup:
+SELECT * FROM budgets ORDER BY id ASC;
+
+deleteAllBudgets:
+DELETE FROM budgets;
+
+deleteAllTransactions:
+DELETE FROM transactions;
+
+deleteAllCategories:
+DELETE FROM categories;
+
+deleteAllPockets:
+DELETE FROM pockets;
+
+deleteAllPreferences:
+DELETE FROM app_preferences;
+
+insertPocketWithId:
+INSERT INTO pockets(id, name, description, balance, target_amount, color_token, icon_key, is_primary, is_archived, sort_order, created_at, updated_at, wallet_type, currency_code)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertCategoryWithId:
+INSERT INTO categories(id, name, type, icon_key, color_token, is_default, is_archived, sort_order, created_at, parent_id)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertTransactionWithId:
+INSERT INTO transactions(id, type, amount, pocket_id, to_pocket_id, category_id, occurred_at, note, created_at, updated_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+insertBudgetWithId:
+INSERT INTO budgets(id, category_id, month_key, limit_amount, created_at, updated_at, alert_threshold_pct)
+VALUES (?, ?, ?, ?, ?, ?, ?);

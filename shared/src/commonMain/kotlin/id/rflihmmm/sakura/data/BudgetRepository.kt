@@ -177,6 +177,10 @@ class BudgetRepository(
     private val _mutationTick = MutableStateFlow(0L)
     val mutationTick: StateFlow<Long> = _mutationTick.asStateFlow()
 
+    fun reload() {
+        _mutationTick.value = _mutationTick.value + 1L
+    }
+
     fun budgetsForMonth(yearMonth: SimpleYearMonth): List<BudgetEntry> {
         val queries = database?.sakuraDatabaseQueries ?: return emptyList()
         return queries.selectBudgetsForMonth(yearMonth.toMonthKey()).executeAsList().map { row ->

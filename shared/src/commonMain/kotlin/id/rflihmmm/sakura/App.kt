@@ -39,6 +39,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
+import id.rflihmmm.sakura.data.BackupRepository
 import id.rflihmmm.sakura.data.BudgetRepository
 import id.rflihmmm.sakura.data.CategoryRepository
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
@@ -54,8 +55,10 @@ import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
+import id.rflihmmm.sakura.platform.BackupFileController
 import id.rflihmmm.sakura.platform.DailyReminderCoordinator
 import id.rflihmmm.sakura.platform.DailyReminderScheduler
+import id.rflihmmm.sakura.platform.NoOpBackupFileController
 import id.rflihmmm.sakura.platform.NoOpDailyReminderScheduler
 import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
@@ -92,6 +95,7 @@ private data class TxSheetRequest(
 fun App(
     driverFactory: DatabaseDriverFactory? = null,
     dailyReminderScheduler: DailyReminderScheduler = NoOpDailyReminderScheduler,
+    backupFileController: BackupFileController = NoOpBackupFileController,
     appVersion: String = getAppVersionName(),
     onThemeResolved: (surfaceArgb: Int, isDark: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -112,6 +116,9 @@ fun App(
     }
     val budgetRepository = remember(database) {
         BudgetRepository(database)
+    }
+    val backupRepository = remember(database) {
+        BackupRepository(database)
     }
     val exchangeRateClient = remember {
         createFrankfurterExchangeRateClient()
@@ -237,6 +244,16 @@ fun App(
 
                         AppSubRoute.RESTORE_BACKUP -> {
                             RestoreBackupScreen(
+                                backupRepository = backupRepository,
+                                backupFileController = backupFileController,
+                                onRestoreCompleted = {
+                                    preferencesRepository.reload()
+                                    categoryRepository.reload()
+                                    pocketRepository.reload()
+                                    transactionRepository.reload()
+                                    budgetRepository.reload()
+                                    dailyReminderCoordinator.reconcile()
+                                },
                                 onBackClick = { subRoute = AppSubRoute.SETTINGS },
                             )
                         }
