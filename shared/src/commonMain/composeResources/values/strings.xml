@@ -14,7 +14,7 @@
     <string name="home_remaining_plan">Remaining Plan: %1$s</string>
     <string name="home_over_plan">Over Plan: %1$s</string>
     <string name="home_no_plan">No plan yet • Set up</string>
-    <string name="home_quick_add">+ Quick Add</string>
+    <string name="home_quick_add">+ Quick Add Activity</string>
     <string name="home_transfer">Move Pocket</string>
     <string name="home_my_pockets">My Pockets</string>
     <string name="home_recent_transactions">Recent Transactions</string>
