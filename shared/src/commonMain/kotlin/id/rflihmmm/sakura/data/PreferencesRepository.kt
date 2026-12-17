@@ -63,7 +63,7 @@ enum class NumberFormatStyle(
 val LocalNumberFormatStyle = staticCompositionLocalOf { NumberFormatStyle.US }
 
 data class SakuraPreferences(
-    val userName: String = "Rafli",
+    val userName: String = "",
     val themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
     val darkModeOverride: Boolean? = null,
     val language: AppLanguage = AppLanguage.EN,
@@ -72,6 +72,7 @@ data class SakuraPreferences(
     val numberFormat: NumberFormatStyle = NumberFormatStyle.US,
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "20:00",
+    val setupCompleted: Boolean = true,
 )
 
 class PreferencesRepository(
@@ -97,7 +98,7 @@ class PreferencesRepository(
             ?: NumberFormatStyle.resolveDefault(language, systemLanguageProvider())
 
         return SakuraPreferences(
-            userName = map[PreferenceKeys.USER_NAME]?.takeIf { it.isNotBlank() } ?: "Rafli",
+            userName = map[PreferenceKeys.USER_NAME]?.trim().orEmpty(),
             themeColor = SakuraThemeColor.fromKey(map[PreferenceKeys.THEME_COLOR]),
             darkModeOverride = when (map[PreferenceKeys.DARK_MODE]?.lowercase()) {
                 "true" -> true
@@ -110,6 +111,7 @@ class PreferencesRepository(
             numberFormat = numberFormat,
             reminderEnabled = map[PreferenceKeys.REMINDER_ENABLED] != "false",
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
+            setupCompleted = map[PreferenceKeys.SETUP_COMPLETED] != "false",
         )
     }
 
@@ -122,7 +124,7 @@ class PreferencesRepository(
     }
 
     fun setUserName(name: String) {
-        val trimmed = name.trim().ifEmpty { return }
+        val trimmed = name.trim()
         persist(PreferenceKeys.USER_NAME, trimmed)
         _state.update { it.copy(userName = trimmed) }
     }

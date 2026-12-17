@@ -29,7 +29,7 @@ class TransactionRepositoryTest {
     @Test
     fun recordsExpenseAllowingNegativeBalanceAndIncome() {
         val (db, pocketRepo, txRepo) = createEnv()
-        val pocket = pocketRepo.pockets.value.first { it.name == "Daily Pocket" }
+        val pocket = pocketRepo.pockets.value.first { it.name == "Monthly Pocket" }
         val expenseCat = db.sakuraDatabaseQueries.selectActiveCategoriesByType("EXPENSE").executeAsList().first()
         val incomeCat = db.sakuraDatabaseQueries.selectActiveCategoriesByType("INCOME").executeAsList().first()
 

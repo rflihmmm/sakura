@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -50,6 +51,9 @@ import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.ui.components.TransactionRowCard
 import id.rflihmmm.sakura.ui.components.resolveCategoryColors
 import kotlin.math.abs
+import org.jetbrains.compose.resources.painterResource
+import sakura.shared.generated.resources.Res
+import sakura.shared.generated.resources.ic_sakura_mark
 
 data class HomePocketPreview(
     val name: String,
@@ -72,7 +76,7 @@ data class HomeTransactionPreview(
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
-    userName: String = "Rafli",
+    userName: String = "",
     pocketItems: List<PocketItem> = emptyList(),
     recentTransactions: List<TransactionItem> = emptyList(),
     primaryCurrency: SakuraCurrency = SakuraCurrency.IDR,
@@ -122,7 +126,7 @@ fun HomeScreen(
     } else {
         listOf(
             HomePocketPreview(
-                name = "Daily Pocket",
+                name = "Monthly Pocket",
                 balance = "Rp 4.250.000",
                 badge = "Active",
                 containerColor = MaterialTheme.colorScheme.primaryContainer,
@@ -286,23 +290,25 @@ private fun HomeTopBar(
                 .background(MaterialTheme.colorScheme.primaryContainer),
             contentAlignment = Alignment.Center,
         ) {
-            MaterialSymbol.Filled.Rounded(
-                icon = MaterialSymbols.LOCAL_FLORIST,
-                weight = FontWeight.SemiBold,
-                size = 20.dp,
+            Icon(
+                painter = painterResource(Res.drawable.ic_sakura_mark),
+                contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(22.dp),
             )
         }
 
         Spacer(modifier = Modifier.width(10.dp))
 
         Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = strings.homeGreeting(userName),
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            if (userName.isNotBlank()) {
+                Text(
+                    text = strings.homeGreeting(userName),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Text(
                 text = strings.appName,
                 fontSize = 20.sp,

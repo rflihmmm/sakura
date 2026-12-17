@@ -2,6 +2,7 @@ package id.rflihmmm.sakura.db
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import id.rflihmmm.sakura.data.BackupRepository
+import id.rflihmmm.sakura.data.NumberFormatStyle
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.i18n.AppLanguage
@@ -9,6 +10,7 @@ import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import java.util.Properties
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -31,7 +33,7 @@ class SakuraDatabaseTest {
 
         val pockets = queries.selectActivePockets().executeAsList()
         assertEquals(3, pockets.size)
-        assertEquals("Daily Pocket", pockets.first().name)
+        assertEquals("Monthly Pocket", pockets.first().name)
 
         val expenses = queries.selectParentCategoriesByType("EXPENSE").executeAsList()
         assertEquals(5, expenses.size)
@@ -237,5 +239,107 @@ class SakuraDatabaseTest {
 
         assertTrue(targetBackup.parseAndValidate("{\"schemaVersion\":999}").isFailure)
         assertTrue(targetBackup.parseAndValidate("not-json").isFailure)
+    }
+
+    @Test
+    fun seedPreferencesIfAbsentMarksFreshInstallIncomplete() {
+        val driver = JdbcSqliteDriver(
+            url = JdbcSqliteDriver.IN_MEMORY,
+            properties = Properties().apply { put("foreign_keys", "true") },
+        )
+        SakuraDatabase.Schema.create(driver)
+        val db = SakuraDatabase(driver)
+
+        SakuraDatabaseFactory.seedPreferencesIfAbsent(db, nowMillis = 1_765_700_000_000L)
+
+        val prefs = PreferencesRepository(db).state.value
+        assertFalse(prefs.setupCompleted)
+        assertEquals(0L, db.sakuraDatabaseQueries.countPockets().executeAsOne())
+        assertEquals(0L, db.sakuraDatabaseQueries.countCategories().executeAsOne())
+    }
+
+    @Test
+    fun completeSetupSeedsIndonesianCategoriesAndSinglePrimaryPocket() {
+        val driver = JdbcSqliteDriver(
+            url = JdbcSqliteDriver.IN_MEMORY,
+            properties = Properties().apply { put("foreign_keys", "true") },
+        )
+        SakuraDatabase.Schema.create(driver)
+        val db = SakuraDatabase(driver)
+        SakuraDatabaseFactory.seedPreferencesIfAbsent(db, nowMillis = 1_765_700_000_000L)
+
+        SakuraDatabaseFactory.completeSetup(
+            database = db,
+            userName = "Budi",
+            themeColor = SakuraThemeColor.GREEN,
+            darkModeOverride = true,
+            language = AppLanguage.ID,
+            currency = SakuraCurrency.IDR,
+            numberFormat = NumberFormatStyle.INDONESIA,
+            primaryPocketName = "Saku Bulanan",
+            initialBalance = 4_250_000L,
+            nowMillis = 1_765_700_001_000L,
+        )
+
+        val prefs = PreferencesRepository(db).state.value
+        assertTrue(prefs.setupCompleted)
+        assertEquals("Budi", prefs.userName)
+        assertEquals(SakuraThemeColor.GREEN, prefs.themeColor)
+        assertEquals(true, prefs.darkModeOverride)
+        assertEquals(AppLanguage.ID, prefs.language)
+        assertEquals(SakuraCurrency.IDR, prefs.currency)
+        assertEquals(NumberFormatStyle.INDONESIA, prefs.numberFormat)
+
+        val queries = db.sakuraDatabaseQueries
+        val pockets = queries.selectActivePockets().executeAsList()
+        assertEquals(1, pockets.size)
+        assertEquals("Saku Bulanan", pockets.first().name)
+        assertEquals(4_250_000L, pockets.first().balance)
+        assertEquals(1L, pockets.first().is_primary)
+
+        val expenses = queries.selectParentCategoriesByType("EXPENSE").executeAsList()
+        assertEquals(5, expenses.size)
+        assertTrue(expenses.any { it.name == "Kebutuhan Pokok" })
+        val makan = expenses.first { it.name == "Makan & Kopi" }
+        assertEquals(3, queries.selectSubCategories(makan.id).executeAsList().size)
+
+        val incomes = queries.selectParentCategoriesByType("INCOME").executeAsList()
+        assertEquals(3, incomes.size)
+        assertTrue(incomes.any { it.name == "Gaji" })
+    }
+
+    @Test
+    fun completeSetupSeedsEnglishCategoriesAndSinglePrimaryPocket() {
+        val driver = JdbcSqliteDriver(
+            url = JdbcSqliteDriver.IN_MEMORY,
+            properties = Properties().apply { put("foreign_keys", "true") },
+        )
+        SakuraDatabase.Schema.create(driver)
+        val db = SakuraDatabase(driver)
+        SakuraDatabaseFactory.seedPreferencesIfAbsent(db, nowMillis = 1_765_700_000_000L)
+
+        SakuraDatabaseFactory.completeSetup(
+            database = db,
+            userName = "Alex",
+            themeColor = SakuraThemeColor.BLUE,
+            darkModeOverride = false,
+            language = AppLanguage.EN,
+            currency = SakuraCurrency.USD,
+            numberFormat = NumberFormatStyle.US,
+            primaryPocketName = "Main Wallet",
+            initialBalance = 1500L,
+            nowMillis = 1_765_700_001_000L,
+        )
+
+        val queries = db.sakuraDatabaseQueries
+        val pockets = queries.selectActivePockets().executeAsList()
+        assertEquals(1, pockets.size)
+        assertEquals("Main Wallet", pockets.first().name)
+        assertEquals(1500L, pockets.first().balance)
+
+        val expenses = queries.selectParentCategoriesByType("EXPENSE").executeAsList()
+        assertTrue(expenses.any { it.name == "Food & Coffee" })
+        val incomes = queries.selectParentCategoriesByType("INCOME").executeAsList()
+        assertTrue(incomes.any { it.name == "Salary" })
     }
 }

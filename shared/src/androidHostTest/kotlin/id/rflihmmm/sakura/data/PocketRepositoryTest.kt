@@ -27,7 +27,7 @@ class PocketRepositoryTest {
         val (_, repo) = createEnv()
         val pockets = repo.pockets.value
         assertEquals(3, pockets.size)
-        val daily = pockets.first { it.name == "Daily Pocket" }
+        val daily = pockets.first { it.name == "Monthly Pocket" }
         assertTrue(daily.isPrimary)
         assertEquals(PocketWalletType.BANK, daily.walletType)
         assertEquals(PocketWalletType.EWALLET, pockets.first { it.name == "Sakura Savings" }.walletType)
@@ -75,7 +75,7 @@ class PocketRepositoryTest {
     @Test
     fun summarySeparatesPrimaryCurrencyAndValasPockets() {
         val (_, repo) = createEnv()
-        val daily = repo.pockets.value.first { it.name == "Daily Pocket" }
+        val daily = repo.pockets.value.first { it.name == "Monthly Pocket" }
         repo.updatePocket(
             id = daily.id,
             name = daily.name,
@@ -147,7 +147,7 @@ class PocketRepositoryTest {
     @Test
     fun transfersBetweenSameAndValasPocketsWithValidation() {
         val (db, repo) = createEnv()
-        val daily = repo.pockets.value.first { it.name == "Daily Pocket" }
+        val daily = repo.pockets.value.first { it.name == "Monthly Pocket" }
         repo.updatePocket(
             id = daily.id,
             name = daily.name,

@@ -75,7 +75,9 @@ import id.rflihmmm.sakura.ui.settings.AboutAppScreen
 import id.rflihmmm.sakura.ui.settings.CategoriesScreen
 import id.rflihmmm.sakura.ui.settings.RestoreBackupScreen
 import id.rflihmmm.sakura.ui.settings.SettingsScreen
+import id.rflihmmm.sakura.ui.setup.SetupScreen
 import id.rflihmmm.sakura.ui.theme.SakuraTheme
+import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 
 private enum class AppSubRoute {
     NONE,
@@ -138,18 +140,67 @@ fun App(
     val txMutationTick by transactionRepository.mutationTick.collectAsState()
     val budgetMutationTick by budgetRepository.mutationTick.collectAsState()
     val effectiveDarkMode = preferences.darkModeOverride ?: isSystemInDarkTheme()
+    var setupPreviewTheme by remember(preferences.setupCompleted) { mutableStateOf<SakuraThemeColor?>(null) }
+    var setupPreviewDarkMode by remember(preferences.setupCompleted) { mutableStateOf<Boolean?>(null) }
+    var setupPreviewLanguage by remember(preferences.setupCompleted) { mutableStateOf<id.rflihmmm.sakura.i18n.AppLanguage?>(null) }
+
+    val activeThemeColor = if (!preferences.setupCompleted) {
+        setupPreviewTheme ?: preferences.themeColor
+    } else {
+        preferences.themeColor
+    }
+    val activeDarkMode = if (!preferences.setupCompleted) {
+        setupPreviewDarkMode ?: effectiveDarkMode
+    } else {
+        effectiveDarkMode
+    }
+    val activeLanguage = if (!preferences.setupCompleted) {
+        setupPreviewLanguage ?: preferences.language
+    } else {
+        preferences.language
+    }
 
     CompositionLocalProvider(
-        LocalAppLanguage provides preferences.language,
+        LocalAppLanguage provides activeLanguage,
         LocalNumberFormatStyle provides preferences.numberFormat,
     ) {
         SakuraTheme(
-            themeColor = preferences.themeColor,
-            darkTheme = effectiveDarkMode,
+            themeColor = activeThemeColor,
+            darkTheme = activeDarkMode,
         ) {
             val surfaceArgb = MaterialTheme.colorScheme.surface.toArgb()
             SideEffect {
-                onThemeResolved(surfaceArgb, effectiveDarkMode)
+                onThemeResolved(surfaceArgb, activeDarkMode)
+            }
+
+            if (!preferences.setupCompleted) {
+                SetupScreen(
+                    initialPreferences = preferences,
+                    initialDarkMode = activeDarkMode,
+                    onThemePreviewChange = { setupPreviewTheme = it },
+                    onDarkModePreviewChange = { setupPreviewDarkMode = it },
+                    onLanguagePreviewChange = { setupPreviewLanguage = it },
+                    onFinishSetup = { result ->
+                        if (database != null) {
+                            SakuraDatabaseFactory.completeSetup(
+                                database = database,
+                                userName = result.userName,
+                                themeColor = result.themeColor,
+                                darkModeOverride = result.darkModeOverride,
+                                language = result.language,
+                                currency = result.currency,
+                                numberFormat = result.numberFormat,
+                                primaryPocketName = result.primaryPocketName,
+                                initialBalance = result.initialBalance,
+                                nowMillis = SakuraDateTime.currentTimeMillis(),
+                            )
+                            preferencesRepository.reload()
+                            pocketRepository.reload()
+                            categoryRepository.reload()
+                        }
+                    },
+                )
+                return@SakuraTheme
             }
 
             val strings = sakuraStrings()
