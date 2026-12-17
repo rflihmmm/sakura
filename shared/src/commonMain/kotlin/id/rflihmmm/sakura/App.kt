@@ -66,7 +66,9 @@ import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
 import id.rflihmmm.sakura.ui.navigation.SakuraDestination
 import id.rflihmmm.sakura.ui.pockets.PocketsScreen
+import id.rflihmmm.sakura.ui.settings.AboutAppScreen
 import id.rflihmmm.sakura.ui.settings.CategoriesScreen
+import id.rflihmmm.sakura.ui.settings.RestoreBackupScreen
 import id.rflihmmm.sakura.ui.settings.SettingsScreen
 import id.rflihmmm.sakura.ui.theme.SakuraTheme
 
@@ -74,6 +76,8 @@ private enum class AppSubRoute {
     NONE,
     SETTINGS,
     CATEGORIES,
+    RESTORE_BACKUP,
+    ABOUT,
 }
 
 private data class TxSheetRequest(
@@ -153,7 +157,9 @@ fun App(
             ) {
                 when {
                     txSheetRequest != null -> txSheetRequest = null
-                    subRoute == AppSubRoute.CATEGORIES -> subRoute = AppSubRoute.SETTINGS
+                    subRoute == AppSubRoute.CATEGORIES ||
+                        subRoute == AppSubRoute.RESTORE_BACKUP ||
+                        subRoute == AppSubRoute.ABOUT -> subRoute = AppSubRoute.SETTINGS
                     subRoute == AppSubRoute.SETTINGS -> subRoute = AppSubRoute.NONE
                     selectedDestination != SakuraDestination.HOME -> selectedDestination = SakuraDestination.HOME
                 }
@@ -212,6 +218,8 @@ fun App(
                                 onNumberFormatChange = preferencesRepository::setNumberFormat,
                                  onReminderEnabledChange = dailyReminderCoordinator::setEnabled,
                                  onReminderTimeChange = dailyReminderCoordinator::setTime,
+                                onOpenRestoreBackup = { subRoute = AppSubRoute.RESTORE_BACKUP },
+                                onOpenAbout = { subRoute = AppSubRoute.ABOUT },
                             )
                         }
 
@@ -223,6 +231,18 @@ fun App(
                                 onUpdateCategory = categoryRepository::updateCategory,
                                 onArchiveCategory = categoryRepository::archiveCategory,
                                 onRestoreCategory = categoryRepository::restoreCategory,
+                            )
+                        }
+
+                        AppSubRoute.RESTORE_BACKUP -> {
+                            RestoreBackupScreen(
+                                onBackClick = { subRoute = AppSubRoute.SETTINGS },
+                            )
+                        }
+
+                        AppSubRoute.ABOUT -> {
+                            AboutAppScreen(
+                                onBackClick = { subRoute = AppSubRoute.SETTINGS },
                             )
                         }
 

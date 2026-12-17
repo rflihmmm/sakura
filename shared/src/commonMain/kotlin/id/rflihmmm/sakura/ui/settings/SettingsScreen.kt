@@ -75,6 +75,8 @@ fun SettingsScreen(
     onNumberFormatChange: (NumberFormatStyle) -> Unit,
     onReminderEnabledChange: (Boolean) -> Unit,
     onReminderTimeChange: (String) -> Unit,
+    onOpenRestoreBackup: () -> Unit,
+    onOpenAbout: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = sakuraStrings()
@@ -82,8 +84,6 @@ fun SettingsScreen(
     var showEditNameDialog by remember { mutableStateOf(false) }
     var showCurrencyDialog by remember { mutableStateOf(false) }
     var showReminderTimeDialog by remember { mutableStateOf(false) }
-    var showBackupDialog by remember { mutableStateOf(false) }
-    var showAboutDialog by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier
@@ -119,7 +119,10 @@ fun SettingsScreen(
                 SakuraGroupedCard {
                     SakuraValueRow(
                         label = strings.settingsUserName,
-                        valueText = "${preferences.userName} >",
+                        valueText = preferences.userName,
+                        usePillForValue = true,
+                        pillContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        pillContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
                         onClick = { showEditNameDialog = true },
                     )
                     SakuraRowDivider()
@@ -214,15 +217,16 @@ fun SettingsScreen(
                     SakuraRowDivider()
                     SakuraValueRow(
                         label = strings.settingsRestoreBackup,
-                        valueText = strings.settingsBackupAction,
-                        onClick = { showBackupDialog = true },
+                        valueText = "",
+                        showChevron = true,
+                        onClick = onOpenRestoreBackup,
                     )
                     SakuraRowDivider()
                     SakuraValueRow(
                         label = strings.settingsAboutApp,
-                        valueText = "Sakura v1.0",
-                        usePillForValue = true,
-                        onClick = { showAboutDialog = true },
+                        valueText = "",
+                        showChevron = true,
+                        onClick = onOpenAbout,
                     )
                 }
             }
@@ -258,32 +262,6 @@ fun SettingsScreen(
             onSelect = { time ->
                 onReminderTimeChange(time)
                 showReminderTimeDialog = false
-            },
-        )
-    }
-
-    if (showBackupDialog) {
-        AlertDialog(
-            onDismissRequest = { showBackupDialog = false },
-            title = { Text(strings.settingsRestoreBackup) },
-            text = { Text(strings.settingsBackupPlaceholder) },
-            confirmButton = {
-                TextButton(onClick = { showBackupDialog = false }) {
-                    Text(strings.actionClose)
-                }
-            },
-        )
-    }
-
-    if (showAboutDialog) {
-        AlertDialog(
-            onDismissRequest = { showAboutDialog = false },
-            title = { Text(strings.appName) },
-            text = { Text(strings.settingsAboutDescription) },
-            confirmButton = {
-                TextButton(onClick = { showAboutDialog = false }) {
-                    Text(strings.actionClose)
-                }
             },
         )
     }

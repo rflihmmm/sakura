@@ -170,6 +170,7 @@ fun SakuraValueRow(
     usePillForValue: Boolean = false,
     pillContainerColor: Color = MaterialTheme.colorScheme.surfaceContainer,
     pillContentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    showChevron: Boolean = false,
 ) {
     Row(
         modifier = modifier
@@ -186,19 +187,29 @@ fun SakuraValueRow(
             color = MaterialTheme.colorScheme.onSurface,
             modifier = Modifier.weight(1f),
         )
-        Spacer(modifier = Modifier.width(12.dp))
-        if (usePillForValue) {
-            SakuraPillBadge(
-                text = valueText,
-                containerColor = pillContainerColor,
-                contentColor = pillContentColor,
-            )
-        } else {
-            Text(
-                text = valueText,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Bold,
-                color = valueColor,
+        if (valueText.isNotEmpty()) {
+            Spacer(modifier = Modifier.width(12.dp))
+            if (usePillForValue) {
+                SakuraPillBadge(
+                    text = valueText,
+                    containerColor = pillContainerColor,
+                    contentColor = pillContentColor,
+                )
+            } else {
+                Text(
+                    text = valueText,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = valueColor,
+                )
+            }
+        }
+        if (showChevron) {
+            Spacer(modifier = Modifier.width(8.dp))
+            MaterialSymbol.Outlined.Rounded(
+                icon = MaterialSymbols.CHEVRON_RIGHT,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                size = 20.dp,
             )
         }
     }
