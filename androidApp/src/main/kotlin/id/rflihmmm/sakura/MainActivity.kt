@@ -18,11 +18,16 @@ class MainActivity : ComponentActivity() {
 
         val driverFactory = DatabaseDriverFactory(applicationContext)
         val dailyReminderScheduler = AndroidDailyReminderScheduler(this)
+        val appVersion = runCatching {
+            @Suppress("DEPRECATION")
+            packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
+        }.getOrDefault("")
 
         setContent {
             App(
                 driverFactory = driverFactory,
                 dailyReminderScheduler = dailyReminderScheduler,
+                appVersion = appVersion,
                 onThemeResolved = { surfaceArgb, isDark ->
                     window.decorView.setBackgroundColor(surfaceArgb)
                     val barStyle = if (isDark) {

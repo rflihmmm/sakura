@@ -92,6 +92,7 @@ private data class TxSheetRequest(
 fun App(
     driverFactory: DatabaseDriverFactory? = null,
     dailyReminderScheduler: DailyReminderScheduler = NoOpDailyReminderScheduler,
+    appVersion: String = getAppVersionName(),
     onThemeResolved: (surfaceArgb: Int, isDark: Boolean) -> Unit = { _, _ -> },
 ) {
     val database = remember(driverFactory) {
@@ -242,6 +243,7 @@ fun App(
 
                         AppSubRoute.ABOUT -> {
                             AboutAppScreen(
+                                appVersion = appVersion,
                                 onBackClick = { subRoute = AppSubRoute.SETTINGS },
                             )
                         }
