@@ -244,6 +244,8 @@ fun App(
                         AppSubRoute.ABOUT -> {
                             AboutAppScreen(
                                 appVersion = appVersion,
+                                themeColor = preferences.themeColor,
+                                isDarkMode = effectiveDarkMode,
                                 onBackClick = { subRoute = AppSubRoute.SETTINGS },
                             )
                         }

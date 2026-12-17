@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
@@ -52,6 +53,7 @@ import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.ui.components.SakuraGroupedCard
 import id.rflihmmm.sakura.ui.components.SakuraPillBadge
 import id.rflihmmm.sakura.ui.components.SakuraSubPageTopBar
+import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -63,6 +65,8 @@ import sakura.shared.generated.resources.sakura_app_icon
 @Composable
 fun AboutAppScreen(
     appVersion: String,
+    themeColor: SakuraThemeColor,
+    isDarkMode: Boolean,
     onBackClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -119,9 +123,14 @@ fun AboutAppScreen(
         }
     }
 
-    val primary = MaterialTheme.colorScheme.primary
-    val gradientEnd = lerp(primary, MaterialTheme.colorScheme.onPrimaryContainer, 0.28f)
-    val heroGradient = Brush.linearGradient(colors = listOf(primary, gradientEnd))
+    // Swap hero card colors between light and dark mode:
+    // Light mode uses the dark-scheme primary/onPrimary; dark mode uses the light-scheme primary/onPrimary.
+    val cardPrimary = if (isDarkMode) themeColor.primaryLight else themeColor.primaryDark
+    val cardGradientTarget = if (isDarkMode) themeColor.onPrimaryContainerLight else themeColor.primaryContainerDark
+    val cardTextColor = if (isDarkMode) Color.White else Color(0xFF1A0F14)
+    val heroGradient = Brush.linearGradient(
+        colors = listOf(cardPrimary, lerp(cardPrimary, cardGradientTarget, 0.28f)),
+    )
 
     Column(
         modifier = modifier
@@ -149,8 +158,8 @@ fun AboutAppScreen(
                     if (versionLabel.isNotEmpty()) {
                         SakuraPillBadge(
                             text = versionLabel,
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary,
+                            containerColor = MaterialTheme.colorScheme.background,
+                            contentColor = MaterialTheme.colorScheme.onBackground,
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
                                 .padding(top = 18.dp, end = 18.dp),
@@ -178,7 +187,7 @@ fun AboutAppScreen(
                             text = strings.appName,
                             fontSize = 26.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = cardTextColor,
                         )
 
                         Spacer(modifier = Modifier.height(10.dp))
@@ -188,7 +197,7 @@ fun AboutAppScreen(
                             fontSize = 14.sp,
                             lineHeight = 21.sp,
                             textAlign = TextAlign.Center,
-                            color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.9f),
+                            color = cardTextColor.copy(alpha = 0.9f),
                         )
                     }
                 }
