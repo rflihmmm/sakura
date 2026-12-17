@@ -200,8 +200,7 @@ fun SettingsScreen(
 
             item {
                 Spacer(modifier = Modifier.height(4.dp))
-                SakuraSectionLabel(title = strings.settingsRemindersData)
-            }
+                SakuraSectionLabel(title = strings.settingsApplication
 
             item {
                 SakuraGroupedCard {
