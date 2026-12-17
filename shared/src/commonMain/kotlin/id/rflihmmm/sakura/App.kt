@@ -54,7 +54,6 @@ import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
-import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.platform.DailyReminderCoordinator
 import id.rflihmmm.sakura.platform.DailyReminderScheduler
 import id.rflihmmm.sakura.platform.NoOpDailyReminderScheduler
@@ -88,7 +87,6 @@ private data class TxSheetRequest(
 @Preview
 fun App(
     driverFactory: DatabaseDriverFactory? = null,
-    appIconController: AppIconController? = null,
     dailyReminderScheduler: DailyReminderScheduler = NoOpDailyReminderScheduler,
     onThemeResolved: (surfaceArgb: Int, isDark: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -207,10 +205,6 @@ fun App(
                                 onUserNameChange = preferencesRepository::setUserName,
                                 onThemeColorChange = preferencesRepository::setThemeColor,
                                 onDarkModeChange = preferencesRepository::setDarkMode,
-                                onAppIconChange = { variant ->
-                                    preferencesRepository.setAppIconVariant(variant)
-                                    appIconController?.setAppIcon(variant, restartApp = true)
-                                },
                                  onLanguageChange = dailyReminderCoordinator::setLanguage,
                                 onOpenCategories = { subRoute = AppSubRoute.CATEGORIES },
                                 onCurrencyChange = preferencesRepository::setCurrency,

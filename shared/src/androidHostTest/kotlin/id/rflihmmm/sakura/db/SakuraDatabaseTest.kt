@@ -4,7 +4,6 @@ import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.i18n.AppLanguage
-import id.rflihmmm.sakura.platform.AppIconVariant
 import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import java.util.Properties
 import kotlin.test.Test
@@ -149,7 +148,6 @@ class SakuraDatabaseTest {
         repo.setUserName("Sakura User")
         repo.setThemeColor(SakuraThemeColor.VIOLET)
         repo.setDarkMode(true)
-        repo.setAppIconVariant(AppIconVariant.BLUE)
         repo.setLanguage(AppLanguage.ID)
         repo.setCurrency(SakuraCurrency.USD)
         repo.setReminderEnabled(false)
@@ -159,7 +157,6 @@ class SakuraDatabaseTest {
         assertEquals("Sakura User", reloaded.userName)
         assertEquals(SakuraThemeColor.VIOLET, reloaded.themeColor)
         assertEquals(true, reloaded.darkModeOverride)
-        assertEquals(AppIconVariant.BLUE, reloaded.appIconVariant)
         assertEquals(AppLanguage.ID, reloaded.language)
         assertEquals(SakuraCurrency.USD, reloaded.currency)
         assertEquals(false, reloaded.reminderEnabled)

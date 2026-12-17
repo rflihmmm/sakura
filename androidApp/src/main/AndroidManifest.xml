@@ -15,7 +15,12 @@
 
         <activity
                 android:exported="true"
-                android:name=".MainActivity" />
+                android:name=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
 
         <receiver
                 android:name="id.rflihmmm.sakura.platform.DailyReminderReceiver"
@@ -30,58 +35,6 @@
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>
-
-        <activity-alias
-                android:name=".MainActivityPink"
-                android:enabled="true"
-                android:exported="true"
-                android:icon="@mipmap/ic_launcher"
-                android:roundIcon="@mipmap/ic_launcher_round"
-                android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-                android:name=".MainActivityGreen"
-                android:enabled="false"
-                android:exported="true"
-                android:icon="@mipmap/ic_launcher_green"
-                android:roundIcon="@mipmap/ic_launcher_green_round"
-                android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-                android:name=".MainActivityViolet"
-                android:enabled="false"
-                android:exported="true"
-                android:icon="@mipmap/ic_launcher_violet"
-                android:roundIcon="@mipmap/ic_launcher_violet_round"
-                android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
-
-        <activity-alias
-                android:name=".MainActivityBlue"
-                android:enabled="false"
-                android:exported="true"
-                android:icon="@mipmap/ic_launcher_blue"
-                android:roundIcon="@mipmap/ic_launcher_blue_round"
-                android:targetActivity=".MainActivity">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-            </intent-filter>
-        </activity-alias>
     </application>
 
 </manifest>

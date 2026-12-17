@@ -4,7 +4,6 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import id.rflihmmm.sakura.db.PreferenceKeys
 import id.rflihmmm.sakura.db.SakuraDatabase
 import id.rflihmmm.sakura.i18n.AppLanguage
-import id.rflihmmm.sakura.platform.AppIconVariant
 import id.rflihmmm.sakura.platform.getSystemLanguageCode
 import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,7 +66,6 @@ data class SakuraPreferences(
     val userName: String = "Rafli",
     val themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
     val darkModeOverride: Boolean? = null,
-    val appIconVariant: AppIconVariant = AppIconVariant.PINK,
     val language: AppLanguage = AppLanguage.EN,
     val currency: SakuraCurrency = SakuraCurrency.IDR,
     val summaryNumberFormat: SummaryNumberFormat = SummaryNumberFormat.RB_JT_M,
@@ -102,7 +100,6 @@ class PreferencesRepository(
                 "false" -> false
                 else -> null
             },
-            appIconVariant = AppIconVariant.fromKey(map[PreferenceKeys.APP_ICON_VARIANT]),
             language = language,
             currency = SakuraCurrency.fromCode(map[PreferenceKeys.CURRENCY_CODE]),
             summaryNumberFormat = SummaryNumberFormat.fromKey(map[PreferenceKeys.SUMMARY_NUMBER_FORMAT]),
@@ -134,11 +131,6 @@ class PreferencesRepository(
     fun setDarkMode(enabled: Boolean) {
         persist(PreferenceKeys.DARK_MODE, enabled.toString())
         _state.update { it.copy(darkModeOverride = enabled) }
-    }
-
-    fun setAppIconVariant(variant: AppIconVariant) {
-        persist(PreferenceKeys.APP_ICON_VARIANT, variant.key)
-        _state.update { it.copy(appIconVariant = variant) }
     }
 
     fun setLanguage(language: AppLanguage) {

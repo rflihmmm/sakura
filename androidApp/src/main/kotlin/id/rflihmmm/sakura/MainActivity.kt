@@ -9,7 +9,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
-import id.rflihmmm.sakura.platform.AppIconController
 import id.rflihmmm.sakura.platform.AndroidDailyReminderScheduler
 
 class MainActivity : ComponentActivity() {
@@ -18,13 +17,11 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         val driverFactory = DatabaseDriverFactory(applicationContext)
-        val appIconController = AppIconController(applicationContext)
         val dailyReminderScheduler = AndroidDailyReminderScheduler(this)
 
         setContent {
             App(
                 driverFactory = driverFactory,
-                appIconController = appIconController,
                 dailyReminderScheduler = dailyReminderScheduler,
                 onThemeResolved = { surfaceArgb, isDark ->
                     window.decorView.setBackgroundColor(surfaceArgb)

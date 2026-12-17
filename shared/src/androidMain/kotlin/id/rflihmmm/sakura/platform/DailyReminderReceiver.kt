@@ -5,7 +5,6 @@ import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -29,7 +28,6 @@ class DailyReminderReceiver : BroadcastReceiver() {
         AndroidDailyReminderScheduler.createNotificationChannel(context)
         val title = intent.getStringExtra(EXTRA_TITLE) ?: "Daily Reminder"
         val body = intent.getStringExtra(EXTRA_BODY) ?: "Take a moment to record today's finances."
-        val activeVariant = resolveActiveAppIconVariant(context)
         val launchIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -50,7 +48,7 @@ class DailyReminderReceiver : BroadcastReceiver() {
         }
         val notification = builder
             .setSmallIcon(R.drawable.ic_sakura_notification)
-            .setColor(variantAccentColor(activeVariant))
+            .setColor(SAKURA_ACCENT_COLOR)
             .setContentTitle(title)
             .setContentText(body)
             .setAutoCancel(true)
@@ -61,28 +59,11 @@ class DailyReminderReceiver : BroadcastReceiver() {
         context.getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification)
     }
 
-    private fun resolveActiveAppIconVariant(context: Context): AppIconVariant {
-        val packageManager = context.packageManager
-        val packageName = context.packageName
-        return AppIconVariant.entries.firstOrNull { entry ->
-            val componentName = ComponentName(packageName, "$packageName${entry.androidAliasSuffix}")
-            packageManager.getComponentEnabledSetting(componentName) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-        } ?: AppIconVariant.PINK
-    }
-
-    private fun variantAccentColor(variant: AppIconVariant): Int {
-        return when (variant) {
-            AppIconVariant.PINK -> 0xFFC83E6B.toInt()
-            AppIconVariant.VIOLET -> 0xFF7B4BAF.toInt()
-            AppIconVariant.BLUE -> 0xFF2D6BB4.toInt()
-            AppIconVariant.GREEN -> 0xFF256A4C.toInt()
-        }
-    }
-
     companion object {
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_BODY = "extra_body"
         private const val NOTIFICATION_ID = 2101
+        private const val SAKURA_ACCENT_COLOR = 0xFFC83E6B.toInt()
     }
 }
 

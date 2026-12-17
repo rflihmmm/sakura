@@ -1,9 +1,7 @@
 package id.rflihmmm.sakura.ui.settings
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -40,7 +37,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -55,7 +51,6 @@ import id.rflihmmm.sakura.data.SakuraPreferences
 import id.rflihmmm.sakura.data.SummaryNumberFormat
 import id.rflihmmm.sakura.i18n.AppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
-import id.rflihmmm.sakura.platform.AppIconVariant
 import id.rflihmmm.sakura.ui.components.SakuraDropdownRow
 import id.rflihmmm.sakura.ui.components.SakuraGroupedCard
 import id.rflihmmm.sakura.ui.components.SakuraRowDivider
@@ -64,13 +59,6 @@ import id.rflihmmm.sakura.ui.components.SakuraSubPageTopBar
 import id.rflihmmm.sakura.ui.components.SakuraSwitchRow
 import id.rflihmmm.sakura.ui.components.SakuraValueRow
 import id.rflihmmm.sakura.ui.theme.SakuraThemeColor
-import org.jetbrains.compose.resources.DrawableResource
-import org.jetbrains.compose.resources.painterResource
-import sakura.shared.generated.resources.Res
-import sakura.shared.generated.resources.sakura_icon_blue
-import sakura.shared.generated.resources.sakura_icon_green
-import sakura.shared.generated.resources.sakura_icon_pink
-import sakura.shared.generated.resources.sakura_icon_violet
 
 @Composable
 fun SettingsScreen(
@@ -80,7 +68,6 @@ fun SettingsScreen(
     onUserNameChange: (String) -> Unit,
     onThemeColorChange: (SakuraThemeColor) -> Unit,
     onDarkModeChange: (Boolean) -> Unit,
-    onAppIconChange: (AppIconVariant) -> Unit,
     onLanguageChange: (AppLanguage) -> Unit,
     onOpenCategories: () -> Unit,
     onCurrencyChange: (SakuraCurrency) -> Unit,
@@ -97,7 +84,6 @@ fun SettingsScreen(
     var showReminderTimeDialog by remember { mutableStateOf(false) }
     var showBackupDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
-    var pendingIconVariant by remember { mutableStateOf<AppIconVariant?>(null) }
 
     Column(
         modifier = modifier
@@ -159,25 +145,6 @@ fun SettingsScreen(
                         checked = isDarkMode,
                         onCheckedChange = onDarkModeChange,
                     )
-                    SakuraRowDivider()
-
-                    Column(modifier = Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
-                        Text(
-                            text = strings.settingsAppIcon,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        AppIconPickerRow(
-                            selectedIcon = preferences.appIconVariant,
-                            onSelectIcon = { variant ->
-                                if (variant != preferences.appIconVariant) {
-                                    pendingIconVariant = variant
-                                }
-                            },
-                        )
-                    }
                 }
             }
 
@@ -320,29 +287,6 @@ fun SettingsScreen(
             },
         )
     }
-
-    pendingIconVariant?.let { targetVariant ->
-        AlertDialog(
-            onDismissRequest = { pendingIconVariant = null },
-            title = { Text(strings.settingsAppIconConfirmTitle) },
-            text = { Text(strings.settingsAppIconConfirmBody) },
-            dismissButton = {
-                TextButton(onClick = { pendingIconVariant = null }) {
-                    Text(strings.actionCancel)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingIconVariant = null
-                        onAppIconChange(targetVariant)
-                    },
-                ) {
-                    Text(strings.settingsAppIconConfirmAction)
-                }
-            },
-        )
-    }
 }
 
 @Composable
@@ -443,58 +387,6 @@ private fun ThemePreviewCard(
                     .clip(CircleShape)
                     .background(accentContainer),
             )
-        }
-    }
-}
-
-@Composable
-private fun AppIconPickerRow(
-    selectedIcon: AppIconVariant,
-    onSelectIcon: (AppIconVariant) -> Unit,
-) {
-    val iconResources: Map<AppIconVariant, DrawableResource> = remember {
-        mapOf(
-            AppIconVariant.PINK to Res.drawable.sakura_icon_pink,
-            AppIconVariant.GREEN to Res.drawable.sakura_icon_green,
-            AppIconVariant.VIOLET to Res.drawable.sakura_icon_violet,
-            AppIconVariant.BLUE to Res.drawable.sakura_icon_blue,
-        )
-    }
-
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        AppIconVariant.entries.forEach { variant ->
-            val isSelected = variant == selectedIcon
-            val res = iconResources.getValue(variant)
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .aspectRatio(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .then(
-                        if (isSelected) {
-                            Modifier.border(
-                                width = 2.5.dp,
-                                color = MaterialTheme.colorScheme.primary,
-                                shape = RoundedCornerShape(18.dp),
-                            )
-                        } else {
-                            Modifier
-                        },
-                    )
-                    .padding(if (isSelected) 4.dp else 2.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { onSelectIcon(variant) },
-            ) {
-                Image(
-                    painter = painterResource(res),
-                    contentDescription = variant.key,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
         }
     }
 }

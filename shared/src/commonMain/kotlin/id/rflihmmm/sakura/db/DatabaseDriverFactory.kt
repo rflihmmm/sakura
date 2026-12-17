@@ -8,7 +8,6 @@ expect class DatabaseDriverFactory {
 
 object PreferenceKeys {
     const val THEME_COLOR: String = "theme_color"
-    const val APP_ICON_VARIANT: String = "app_icon_variant"
     const val DARK_MODE: String = "dark_mode"
     const val CURRENCY_CODE: String = "currency_code"
     const val CYCLE_START_DAY: String = "cycle_start_day"
@@ -36,7 +35,6 @@ object SakuraDatabaseFactory {
             val queries = database.sakuraDatabaseQueries
             val defaultPrefs = listOf(
                 PreferenceKeys.THEME_COLOR to "pink",
-                PreferenceKeys.APP_ICON_VARIANT to "pink",
                 PreferenceKeys.DARK_MODE to "system",
                 PreferenceKeys.CURRENCY_CODE to "IDR",
                 PreferenceKeys.CYCLE_START_DAY to "1",
