@@ -62,6 +62,19 @@ class SakuraDatabaseTest {
     }
 
     @Test
+    fun persistsHideHomeBalancePreference() {
+        val db = createInMemoryDatabase()
+        val repo = id.rflihmmm.sakura.data.PreferencesRepository(db, nowProvider = { 1_765_700_000_000L })
+
+        assertEquals(false, repo.state.value.hideHomeBalance)
+        repo.setHideHomeBalance(true)
+        assertEquals(true, repo.state.value.hideHomeBalance)
+
+        val reloaded = id.rflihmmm.sakura.data.PreferencesRepository(db)
+        assertEquals(true, reloaded.state.value.hideHomeBalance)
+    }
+
+    @Test
     fun recordsIncomeAndExpenseAndUpdatesPocketBalance() {
         val db = createInMemoryDatabase()
         val queries = db.sakuraDatabaseQueries

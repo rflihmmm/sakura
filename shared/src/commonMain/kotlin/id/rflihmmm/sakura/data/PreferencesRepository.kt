@@ -73,6 +73,7 @@ data class SakuraPreferences(
     val reminderEnabled: Boolean = false,
     val reminderTime: String = "20:00",
     val setupCompleted: Boolean = true,
+    val hideHomeBalance: Boolean = false,
 )
 
 class PreferencesRepository(
@@ -112,6 +113,7 @@ class PreferencesRepository(
             reminderEnabled = map[PreferenceKeys.REMINDER_ENABLED] != "false",
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
             setupCompleted = map[PreferenceKeys.SETUP_COMPLETED] != "false",
+            hideHomeBalance = map[PreferenceKeys.HIDE_HOME_BALANCE] == "true",
         )
     }
 
@@ -177,5 +179,10 @@ class PreferencesRepository(
     fun setReminderTime(time: String) {
         persist(PreferenceKeys.REMINDER_TIME, time)
         _state.update { it.copy(reminderTime = time) }
+    }
+
+    fun setHideHomeBalance(hidden: Boolean) {
+        persist(PreferenceKeys.HIDE_HOME_BALANCE, hidden.toString())
+        _state.update { it.copy(hideHomeBalance = hidden) }
     }
 }

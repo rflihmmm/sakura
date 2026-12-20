@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -42,27 +41,16 @@ import dev.vicart.compose.material.symbols.SymbolIcon
 import id.rflihmmm.sakura.data.MonthlyBudgetSummary
 import id.rflihmmm.sakura.data.PocketItem
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
-import id.rflihmmm.sakura.data.PocketWalletType
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.computePocketSummary
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.ui.components.TransactionRowCard
-import id.rflihmmm.sakura.ui.components.resolveCategoryColors
 import kotlin.math.abs
 import org.jetbrains.compose.resources.painterResource
 import sakura.shared.generated.resources.Res
 import sakura.shared.generated.resources.ic_sakura_mark
-
-data class HomePocketPreview(
-    val name: String,
-    val balance: String,
-    val badge: String,
-    val containerColor: Color,
-    val contentColor: Color,
-    val accentColor: Color = contentColor,
-)
 
 data class HomeTransactionPreview(
     val title: String,
@@ -83,10 +71,11 @@ fun HomeScreen(
     totalBalance: String = "Rp 14.850.000",
     remainingPlan: String = "Rp 1.420.000",
     monthlyBudgetSummary: MonthlyBudgetSummary? = null,
+    isBalanceHidden: Boolean = false,
+    onToggleBalanceVisibility: () -> Unit = {},
     onSettingsClick: () -> Unit = {},
     onQuickAddClick: () -> Unit = {},
     onRemainingPlanClick: () -> Unit = {},
-    onManagePocketsClick: () -> Unit = {},
     onSeeAllTransactionsClick: () -> Unit = {},
     onTransactionClick: (TransactionItem) -> Unit = {},
 ) {
@@ -98,55 +87,6 @@ fun HomeScreen(
         SakuraCurrencyFormatter.format(summary.primaryCurrencyTotal, primaryCurrency.code, numberFormat)
     } else {
         totalBalance
-    }
-    val pockets = if (activePocketItems.isNotEmpty()) {
-        activePocketItems.map { pocket ->
-            val colors = resolveCategoryColors(pocket.colorToken)
-            val code = pocket.effectiveCurrencyCode(primaryCurrency)
-            val badgeText = when {
-                pocket.isPrimary -> strings.pocketsPrimaryBadge
-                pocket.walletType == PocketWalletType.VALAS -> code
-                pocket.description.isNotBlank() -> pocket.description
-                else -> when (pocket.walletType) {
-                    PocketWalletType.BANK -> strings.pocketsTypeBank
-                    PocketWalletType.EWALLET -> strings.pocketsTypeEwallet
-                    PocketWalletType.CASH -> strings.pocketsTypeCash
-                    PocketWalletType.VALAS -> code
-                }
-            }
-            HomePocketPreview(
-                name = pocket.name,
-                balance = SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat),
-                badge = badgeText,
-                containerColor = colors.containerColor,
-                contentColor = colors.contentColor,
-                accentColor = colors.accentColor,
-            )
-        }
-    } else {
-        listOf(
-            HomePocketPreview(
-                name = "Monthly Pocket",
-                balance = "Rp 4.250.000",
-                badge = "Active",
-                containerColor = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            ),
-            HomePocketPreview(
-                name = "Sakura Savings",
-                balance = "Rp 8.600.000",
-                badge = "+Rp 1.5M",
-                containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-            ),
-            HomePocketPreview(
-                name = "Emergency Fund",
-                balance = "Rp 2.000.000",
-                badge = "Safe",
-                containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-            ),
-        )
     }
 
     val transactions = listOf(
@@ -197,31 +137,12 @@ fun HomeScreen(
                 remainingPlan = remainingPlan,
                 monthlyBudgetSummary = monthlyBudgetSummary,
                 primaryCurrency = primaryCurrency,
+                isBalanceHidden = isBalanceHidden,
+                onToggleBalanceVisibility = onToggleBalanceVisibility,
                 onRemainingPlanClick = onRemainingPlanClick,
                 onQuickAddClick = onQuickAddClick,
                 modifier = Modifier.padding(horizontal = 24.dp),
             )
-        }
-
-        item {
-            SectionHeader(
-                title = strings.homeMyPockets,
-                actionText = strings.actionManage,
-                onActionClick = onManagePocketsClick,
-                modifier = Modifier.padding(horizontal = 24.dp),
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                items(pockets) { pocket ->
-                    PocketPreviewCard(
-                        pocket = pocket,
-                        onClick = onManagePocketsClick,
-                    )
-                }
-            }
         }
 
         item {
@@ -343,6 +264,8 @@ private fun HeroBalanceCard(
     remainingPlan: String,
     monthlyBudgetSummary: MonthlyBudgetSummary?,
     primaryCurrency: SakuraCurrency,
+    isBalanceHidden: Boolean,
+    onToggleBalanceVisibility: () -> Unit,
     onRemainingPlanClick: () -> Unit,
     onQuickAddClick: () -> Unit,
     modifier: Modifier = Modifier,
@@ -358,7 +281,7 @@ private fun HeroBalanceCard(
 
     val (pillText, pillContainerColor, pillContentColor) = when {
         monthlyBudgetSummary == null -> Triple(
-            strings.homeRemainingPlan(remainingPlan),
+            strings.homeRemainingPlan(if (isBalanceHidden) "••••••" else remainingPlan),
             MaterialTheme.colorScheme.surface,
             MaterialTheme.colorScheme.onSurface,
         )
@@ -370,11 +293,15 @@ private fun HeroBalanceCard(
         )
 
         monthlyBudgetSummary.remainingAmount < 0L -> {
-            val overAmount = SakuraCurrencyFormatter.format(
-                abs(monthlyBudgetSummary.remainingAmount),
-                primaryCurrency.code,
-                numberFormat,
-            )
+            val overAmount = if (isBalanceHidden) {
+                "••••••"
+            } else {
+                SakuraCurrencyFormatter.format(
+                    abs(monthlyBudgetSummary.remainingAmount),
+                    primaryCurrency.code,
+                    numberFormat,
+                )
+            }
             Triple(
                 strings.homeOverPlan(overAmount),
                 MaterialTheme.colorScheme.errorContainer,
@@ -383,11 +310,15 @@ private fun HeroBalanceCard(
         }
 
         else -> {
-            val remainingAmount = SakuraCurrencyFormatter.format(
-                monthlyBudgetSummary.remainingAmount,
-                primaryCurrency.code,
-                numberFormat,
-            )
+            val remainingAmount = if (isBalanceHidden) {
+                "••••••"
+            } else {
+                SakuraCurrencyFormatter.format(
+                    monthlyBudgetSummary.remainingAmount,
+                    primaryCurrency.code,
+                    numberFormat,
+                )
+            }
             Triple(
                 strings.homeRemainingPlan(remainingAmount),
                 MaterialTheme.colorScheme.surface,
@@ -429,15 +360,40 @@ private fun HeroBalanceCard(
                     .fillMaxWidth()
                     .padding(24.dp),
             ) {
-                Text(
-                    text = strings.homeTotalBalance,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = strings.homeTotalBalance,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f),
+                    )
+                    Surface(
+                        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.72f),
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                onClickLabel = if (isBalanceHidden) strings.homeShowBalance else strings.homeHideBalance,
+                                onClick = onToggleBalanceVisibility,
+                            ),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialSymbol.Outlined.Rounded(
+                                icon = if (isBalanceHidden) MaterialSymbols.VISIBILITY_OFF else MaterialSymbols.VISIBILITY,
+                                size = 18.dp,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
-                    text = totalBalance,
+                    text = if (isBalanceHidden) "••••••••" else totalBalance,
                     fontSize = 30.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
@@ -539,68 +495,6 @@ private fun SectionHeader(
                 .clickable(onClick = onActionClick)
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
-    }
-}
-
-@Composable
-private fun PocketPreviewCard(
-    pocket: HomePocketPreview,
-    onClick: () -> Unit,
-) {
-    val cardBrush = Brush.linearGradient(
-        colors = listOf(
-            pocket.containerColor,
-            pocket.accentColor.copy(alpha = 0.22f),
-        ),
-    )
-
-    Surface(
-        color = pocket.containerColor,
-        shape = RoundedCornerShape(24.dp),
-        modifier = Modifier
-            .width(156.dp)
-            .clip(RoundedCornerShape(24.dp))
-            .clickable(onClick = onClick),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(cardBrush)
-                .padding(16.dp),
-        ) {
-            Text(
-                text = pocket.name,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = pocket.contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = pocket.balance,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Bold,
-                color = pocket.contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Surface(
-                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                shape = CircleShape,
-            ) {
-                Text(
-                    text = pocket.badge,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
-                )
-            }
-        }
     }
 }
 

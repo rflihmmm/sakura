@@ -23,6 +23,7 @@ object PreferenceKeys {
     const val SUMMARY_NUMBER_FORMAT: String = "summary_number_format"
     const val NUMBER_FORMAT: String = "number_format"
     const val SETUP_COMPLETED: String = "setup_completed"
+    const val HIDE_HOME_BALANCE: String = "hide_home_balance"
 }
 
 private data class CategorySeedSpec(

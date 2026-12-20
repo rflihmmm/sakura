@@ -428,12 +428,15 @@ fun App(
                                                 recentTransactions = recentTransactions,
                                                 primaryCurrency = preferences.currency,
                                                 monthlyBudgetSummary = currentMonthBudgetSummary,
+                                                isBalanceHidden = preferences.hideHomeBalance,
+                                                onToggleBalanceVisibility = {
+                                                    preferencesRepository.setHideHomeBalance(!preferences.hideHomeBalance)
+                                                },
                                                 onSettingsClick = { subRoute = AppSubRoute.SETTINGS },
                                                 onQuickAddClick = {
                                                     txSheetRequest = TxSheetRequest(initialDate = SakuraDateTime.today())
                                                 },
                                                 onRemainingPlanClick = { selectedDestination = SakuraDestination.BUDGETS },
-                                                onManagePocketsClick = { selectedDestination = SakuraDestination.POCKETS },
                                                 onSeeAllTransactionsClick = { selectedDestination = SakuraDestination.HISTORY },
                                                 onTransactionClick = { tx ->
                                                     txSheetRequest = TxSheetRequest(
