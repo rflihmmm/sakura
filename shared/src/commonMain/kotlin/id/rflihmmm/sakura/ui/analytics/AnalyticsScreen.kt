@@ -31,15 +31,19 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -66,16 +70,20 @@ import id.rflihmmm.sakura.data.AnalyticsAggregator
 import id.rflihmmm.sakura.data.AnalyticsCategoryBreakdown
 import id.rflihmmm.sakura.data.AnalyticsDonutSlice
 import id.rflihmmm.sakura.data.CategoryItem
+import id.rflihmmm.sakura.data.CycleDateRange
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrency
-import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
 import id.rflihmmm.sakura.data.SakuraDateTime
+import id.rflihmmm.sakura.data.SimpleDate
 import id.rflihmmm.sakura.data.SimpleYearMonth
 import id.rflihmmm.sakura.data.SummaryNumberFormat
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.TransactionType
 import id.rflihmmm.sakura.data.ValasMonthSummary
+import id.rflihmmm.sakura.data.activeCycleMonth
+import id.rflihmmm.sakura.data.cycleDateRange
+import id.rflihmmm.sakura.data.normalizeCycleStartDay
 import id.rflihmmm.sakura.i18n.SakuraStrings
 import id.rflihmmm.sakura.i18n.sakuraStrings
 import id.rflihmmm.sakura.ui.components.CategoryIconBadge
@@ -91,29 +99,53 @@ fun AnalyticsScreen(
     modifier: Modifier = Modifier,
     categories: List<CategoryItem>,
     transactionsForMonth: (Int, Int) -> List<TransactionItem>,
+    transactionsInRange: ((SimpleDate, SimpleDate) -> List<TransactionItem>)? = null,
+    cycleStartDay: Int = 1,
+    onCycleStartDayChange: (Int) -> Unit = {},
     mutationTick: Long,
     primaryCurrency: SakuraCurrency,
     summaryNumberFormat: SummaryNumberFormat,
 ) {
     val strings = sakuraStrings()
     val today = remember { SakuraDateTime.today() }
+    val normalizedStartDay = remember(cycleStartDay) { normalizeCycleStartDay(cycleStartDay) }
 
-    var selectedMonth by remember { mutableStateOf(SimpleYearMonth(today.year, today.month)) }
+    var selectedMonth by remember { mutableStateOf(activeCycleMonth(today, normalizedStartDay)) }
     var selectedType by remember { mutableStateOf(TransactionType.EXPENSE) }
     var selectedSliceKey by remember { mutableStateOf<String?>(null) }
     var expandedCategoryId by remember { mutableStateOf<Long?>(null) }
+    var showCycleSheet by remember { mutableStateOf(false) }
+
+    LaunchedEffect(normalizedStartDay) {
+        selectedMonth = activeCycleMonth(today, normalizedStartDay)
+    }
 
     val previousMonth = remember(selectedMonth) { selectedMonth.plusMonths(-1) }
-
-    val currentTransactions = remember(selectedMonth, mutationTick) {
-        transactionsForMonth(selectedMonth.year, selectedMonth.month)
+    val currentRange = remember(selectedMonth, normalizedStartDay) {
+        cycleDateRange(selectedMonth, normalizedStartDay)
     }
-    val previousTransactions = remember(previousMonth, mutationTick) {
-        transactionsForMonth(previousMonth.year, previousMonth.month)
+    val previousRange = remember(previousMonth, normalizedStartDay) {
+        cycleDateRange(previousMonth, normalizedStartDay)
+    }
+
+    val currentTransactions = remember(currentRange, normalizedStartDay, mutationTick) {
+        if (normalizedStartDay == 1 || transactionsInRange == null) {
+            transactionsForMonth(selectedMonth.year, selectedMonth.month)
+        } else {
+            transactionsInRange(currentRange.startDate, currentRange.endDate)
+        }
+    }
+    val previousTransactions = remember(previousRange, normalizedStartDay, mutationTick) {
+        if (normalizedStartDay == 1 || transactionsInRange == null) {
+            transactionsForMonth(previousMonth.year, previousMonth.month)
+        } else {
+            transactionsInRange(previousRange.startDate, previousRange.endDate)
+        }
     }
 
     val summary = remember(
         selectedMonth,
+        normalizedStartDay,
         currentTransactions,
         previousTransactions,
         categories,
@@ -130,23 +162,32 @@ fun AnalyticsScreen(
             uncategorizedLabel = strings.analyticsUncategorized,
             othersLabel = strings.analyticsOthers,
             today = today,
+            cycleStartDay = normalizedStartDay,
         )
     }
 
-    LaunchedEffect(selectedMonth, selectedType) {
+    LaunchedEffect(selectedMonth, selectedType, normalizedStartDay) {
         selectedSliceKey = null
         expandedCategoryId = null
     }
 
-    val monthLabel = remember(selectedMonth, strings.activityMonthsShort) {
-        val monthName = strings.activityMonthsShort.getOrElse(selectedMonth.month - 1) {
-            selectedMonth.month.toString()
+    val periodLabel = remember(selectedMonth, currentRange, normalizedStartDay, strings.activityMonthsShort) {
+        if (normalizedStartDay == 1) {
+            val monthName = strings.activityMonthsShort.getOrElse(selectedMonth.month - 1) {
+                selectedMonth.month.toString()
+            }
+            "$monthName ${selectedMonth.year}"
+        } else {
+            formatCycleRangeLabel(currentRange, strings.activityMonthsShort)
         }
-        "$monthName ${selectedMonth.year}"
     }
-    val prevMonthShort = remember(previousMonth, strings.activityMonthsShort) {
-        strings.activityMonthsShort.getOrElse(previousMonth.month - 1) {
-            previousMonth.month.toString()
+    val prevPeriodLabel = remember(previousMonth, previousRange, normalizedStartDay, strings.activityMonthsShort) {
+        if (normalizedStartDay == 1) {
+            strings.activityMonthsShort.getOrElse(previousMonth.month - 1) {
+                previousMonth.month.toString()
+            }
+        } else {
+            formatCycleRangeLabel(previousRange, strings.activityMonthsShort)
         }
     }
 
@@ -165,9 +206,11 @@ fun AnalyticsScreen(
         item {
             AnalyticsTopHeader(
                 title = strings.analyticsTitle,
-                monthLabel = monthLabel,
+                monthLabel = periodLabel,
+                cycleButtonDescription = strings.cycle.startDayChip(normalizedStartDay),
                 onPreviousMonth = { selectedMonth = selectedMonth.plusMonths(-1) },
                 onNextMonth = { selectedMonth = selectedMonth.plusMonths(1) },
+                onCycleChipClick = { showCycleSheet = true },
             )
         }
 
@@ -177,7 +220,7 @@ fun AnalyticsScreen(
                 expense = summary.primaryExpense,
                 incomeDeltaPct = summary.incomeDeltaPct,
                 expenseDeltaPct = summary.expenseDeltaPct,
-                prevMonthShort = prevMonthShort,
+                prevMonthShort = prevPeriodLabel,
                 currencyCode = primaryCurrency.code,
                 summaryFormat = summaryNumberFormat,
                 strings = strings,
@@ -297,14 +340,45 @@ fun AnalyticsScreen(
             }
         }
     }
+
+    if (showCycleSheet) {
+        CycleStartDaySheet(
+            initialDay = normalizedStartDay,
+            onDismiss = { showCycleSheet = false },
+            onApply = { day ->
+                onCycleStartDayChange(day)
+                showCycleSheet = false
+            },
+        )
+    }
+}
+
+private fun formatCycleRangeLabel(
+    range: CycleDateRange,
+    monthsShort: List<String>,
+): String {
+    val startMonth = monthsShort.getOrElse(range.startDate.month - 1) {
+        range.startDate.month.toString()
+    }
+    val endMonth = monthsShort.getOrElse(range.endDate.month - 1) {
+        range.endDate.month.toString()
+    }
+    return if (range.startDate.year == range.endDate.year) {
+        "${range.startDate.day} $startMonth – ${range.endDate.day} $endMonth"
+    } else {
+        val shortEndYear = (range.endDate.year % 100).toString().padStart(2, '0')
+        "${range.startDate.day} $startMonth – ${range.endDate.day} $endMonth '$shortEndYear"
+    }
 }
 
 @Composable
 private fun AnalyticsTopHeader(
     title: String,
     monthLabel: String,
+    cycleButtonDescription: String,
     onPreviousMonth: () -> Unit,
     onNextMonth: () -> Unit,
+    onCycleChipClick: () -> Unit,
 ) {
     Row(
         modifier = Modifier.fillMaxWidth(),
@@ -316,43 +390,176 @@ private fun AnalyticsTopHeader(
             fontSize = 24.sp,
             fontWeight = FontWeight.Bold,
             color = MaterialTheme.colorScheme.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
         )
 
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        Spacer(modifier = Modifier.width(8.dp))
+
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
-                IconButton(
-                    onClick = onPreviousMonth,
-                    modifier = Modifier.size(30.dp),
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
                 ) {
+                    IconButton(
+                        onClick = onPreviousMonth,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        MaterialSymbol.Outlined.Rounded(
+                            icon = MaterialSymbols.CHEVRON_LEFT,
+                            tint = LocalContentColor.current,
+                            size = 18.dp,
+                        )
+                    }
+                    Text(
+                        text = monthLabel,
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                    IconButton(
+                        onClick = onNextMonth,
+                        modifier = Modifier.size(30.dp),
+                    ) {
+                        MaterialSymbol.Outlined.Rounded(
+                            icon = MaterialSymbols.CHEVRON_RIGHT,
+                            tint = LocalContentColor.current,
+                            size = 18.dp,
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainer,
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .clickable(
+                        onClickLabel = cycleButtonDescription,
+                        onClick = onCycleChipClick,
+                    ),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
                     MaterialSymbol.Outlined.Rounded(
-                        icon = MaterialSymbols.CHEVRON_LEFT,
-                        tint = LocalContentColor.current,
+                        icon = MaterialSymbols.CALENDAR_MONTH,
+                        tint = MaterialTheme.colorScheme.primary,
                         size = 18.dp,
                     )
                 }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun CycleStartDaySheet(
+    initialDay: Int,
+    onDismiss: () -> Unit,
+    onApply: (Int) -> Unit,
+) {
+    val strings = sakuraStrings()
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    var selectedDay by remember(initialDay) { mutableStateOf(normalizeCycleStartDay(initialDay)) }
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Text(
+                text = strings.cycle.sheetTitle,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = strings.cycle.sheetSubtitle,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                (1..31).chunked(7).forEach { week ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        week.forEach { day ->
+                            val isSelected = selectedDay == day
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = if (isSelected) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceContainerLow
+                                },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(40.dp)
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .clickable { selectedDay = day },
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = day.toString(),
+                                        fontSize = 14.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.onPrimary
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurface
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        repeat(7 - week.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+
+            Text(
+                text = strings.cycle.shortMonthHint,
+                fontSize = 12.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+
+            Button(
+                onClick = { onApply(selectedDay) },
+                shape = CircleShape,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp),
+            ) {
                 Text(
-                    text = monthLabel,
-                    style = MaterialTheme.typography.labelLarge,
+                    text = strings.cycle.applyAction,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 4.dp),
                 )
-                IconButton(
-                    onClick = onNextMonth,
-                    modifier = Modifier.size(30.dp),
-                ) {
-                    MaterialSymbol.Outlined.Rounded(
-                        icon = MaterialSymbols.CHEVRON_RIGHT,
-                        tint = LocalContentColor.current,
-                        size = 18.dp,
-                    )
-                }
             }
         }
     }

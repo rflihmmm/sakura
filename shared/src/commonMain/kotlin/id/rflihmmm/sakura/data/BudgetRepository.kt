@@ -75,6 +75,7 @@ object BudgetAggregator {
         categories: List<CategoryItem>,
         primaryCurrency: SakuraCurrency,
         today: SimpleDate = SakuraDateTime.today(),
+        cycleStartDay: Int = 1,
     ): MonthlyBudgetSummary {
         val primaryCode = primaryCurrency.code
         val categoryById = categories.associateBy { it.id }
@@ -151,8 +152,9 @@ object BudgetAggregator {
             else -> BudgetHealthStatus.SAFE
         }
 
-        val remainingDays = if (yearMonth.year == today.year && yearMonth.month == today.month) {
-            (daysInMonth(yearMonth.year, yearMonth.month) - today.day).coerceAtLeast(0)
+        val range = cycleDateRange(yearMonth, cycleStartDay)
+        val remainingDays = if (today >= range.startDate && today <= range.endDate) {
+            daysBetweenSimpleDates(today, range.endDate).coerceAtLeast(0)
         } else {
             null
         }

@@ -73,6 +73,8 @@ object AnalyticsAggregator {
         today: SimpleDate = SakuraDateTime.today(),
         dayOfMonthProvider: (Long) -> Int = { SakuraDateTime.epochMillisToLocalDate(it).day },
         maxDonutSlices: Int = 4,
+        cycleStartDay: Int = 1,
+        dateProvider: (Long) -> SimpleDate = SakuraDateTime::epochMillisToLocalDate,
     ): MonthlyAnalyticsSummary {
         val primaryCode = primaryCurrency.code
         val categoryById = categories.associateBy { it.id }
@@ -101,42 +103,79 @@ object AnalyticsAggregator {
             }
         }
 
-        val isCurrentMonth = yearMonth.year == today.year && yearMonth.month == today.month
-        val currentCutoffDay = if (isCurrentMonth) {
-            today.day
-        } else {
-            daysInMonth(yearMonth.year, yearMonth.month)
-        }
-        val prevYearMonth = yearMonth.plusMonths(-1)
-        val prevCutoffDay = if (isCurrentMonth) {
-            minOf(today.day, daysInMonth(prevYearMonth.year, prevYearMonth.month))
-        } else {
-            daysInMonth(prevYearMonth.year, prevYearMonth.month)
-        }
-
+        val normalizedStartDay = normalizeCycleStartDay(cycleStartDay)
         var currentMtdIncome = 0L
         var currentMtdExpense = 0L
-        currentMonthTransactions.forEach { tx ->
-            if (tx.type == TransactionType.TRANSFER) return@forEach
-            if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
-            if (dayOfMonthProvider(tx.occurredAt) > currentCutoffDay) return@forEach
-            when (tx.type) {
-                TransactionType.INCOME -> currentMtdIncome += tx.amount
-                TransactionType.EXPENSE -> currentMtdExpense += tx.amount
-                TransactionType.TRANSFER -> Unit
-            }
-        }
-
         var prevIncome = 0L
         var prevExpense = 0L
-        previousMonthTransactions.forEach { tx ->
-            if (tx.type == TransactionType.TRANSFER) return@forEach
-            if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
-            if (dayOfMonthProvider(tx.occurredAt) > prevCutoffDay) return@forEach
-            when (tx.type) {
-                TransactionType.INCOME -> prevIncome += tx.amount
-                TransactionType.EXPENSE -> prevExpense += tx.amount
-                TransactionType.TRANSFER -> Unit
+
+        if (normalizedStartDay == 1) {
+            val isCurrentMonth = yearMonth.year == today.year && yearMonth.month == today.month
+            val currentCutoffDay = if (isCurrentMonth) {
+                today.day
+            } else {
+                daysInMonth(yearMonth.year, yearMonth.month)
+            }
+            val prevYearMonth = yearMonth.plusMonths(-1)
+            val prevCutoffDay = if (isCurrentMonth) {
+                minOf(today.day, daysInMonth(prevYearMonth.year, prevYearMonth.month))
+            } else {
+                daysInMonth(prevYearMonth.year, prevYearMonth.month)
+            }
+
+            currentMonthTransactions.forEach { tx ->
+                if (tx.type == TransactionType.TRANSFER) return@forEach
+                if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
+                if (dayOfMonthProvider(tx.occurredAt) > currentCutoffDay) return@forEach
+                when (tx.type) {
+                    TransactionType.INCOME -> currentMtdIncome += tx.amount
+                    TransactionType.EXPENSE -> currentMtdExpense += tx.amount
+                    TransactionType.TRANSFER -> Unit
+                }
+            }
+
+            previousMonthTransactions.forEach { tx ->
+                if (tx.type == TransactionType.TRANSFER) return@forEach
+                if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
+                if (dayOfMonthProvider(tx.occurredAt) > prevCutoffDay) return@forEach
+                when (tx.type) {
+                    TransactionType.INCOME -> prevIncome += tx.amount
+                    TransactionType.EXPENSE -> prevExpense += tx.amount
+                    TransactionType.TRANSFER -> Unit
+                }
+            }
+        } else {
+            val currentRange = cycleDateRange(yearMonth, normalizedStartDay)
+            val prevRange = cycleDateRange(yearMonth.plusMonths(-1), normalizedStartDay)
+            val isCurrentCycle = today >= currentRange.startDate && today <= currentRange.endDate
+            val currentCutoffDate = if (isCurrentCycle) today else currentRange.endDate
+            val prevCutoffDate = if (isCurrentCycle) {
+                val elapsedDays = daysBetweenSimpleDates(currentRange.startDate, today).coerceAtLeast(0)
+                minOf(prevRange.endDate, addDaysToSimpleDate(prevRange.startDate, elapsedDays))
+            } else {
+                prevRange.endDate
+            }
+
+            currentMonthTransactions.forEach { tx ->
+                if (tx.type == TransactionType.TRANSFER) return@forEach
+                if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
+                if (dateProvider(tx.occurredAt) > currentCutoffDate) return@forEach
+                when (tx.type) {
+                    TransactionType.INCOME -> currentMtdIncome += tx.amount
+                    TransactionType.EXPENSE -> currentMtdExpense += tx.amount
+                    TransactionType.TRANSFER -> Unit
+                }
+            }
+
+            previousMonthTransactions.forEach { tx ->
+                if (tx.type == TransactionType.TRANSFER) return@forEach
+                if (tx.effectiveCurrencyCode(primaryCurrency) != primaryCode) return@forEach
+                if (dateProvider(tx.occurredAt) > prevCutoffDate) return@forEach
+                when (tx.type) {
+                    TransactionType.INCOME -> prevIncome += tx.amount
+                    TransactionType.EXPENSE -> prevExpense += tx.amount
+                    TransactionType.TRANSFER -> Unit
+                }
             }
         }
 

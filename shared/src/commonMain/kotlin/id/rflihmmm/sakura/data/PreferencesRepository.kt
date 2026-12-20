@@ -74,6 +74,7 @@ data class SakuraPreferences(
     val reminderTime: String = "20:00",
     val setupCompleted: Boolean = true,
     val hideHomeBalance: Boolean = false,
+    val cycleStartDay: Int = 1,
 )
 
 class PreferencesRepository(
@@ -114,6 +115,7 @@ class PreferencesRepository(
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
             setupCompleted = map[PreferenceKeys.SETUP_COMPLETED] != "false",
             hideHomeBalance = map[PreferenceKeys.HIDE_HOME_BALANCE] == "true",
+            cycleStartDay = map[PreferenceKeys.CYCLE_START_DAY]?.toIntOrNull()?.let(::normalizeCycleStartDay) ?: 1,
         )
     }
 
@@ -184,5 +186,11 @@ class PreferencesRepository(
     fun setHideHomeBalance(hidden: Boolean) {
         persist(PreferenceKeys.HIDE_HOME_BALANCE, hidden.toString())
         _state.update { it.copy(hideHomeBalance = hidden) }
+    }
+
+    fun setCycleStartDay(day: Int) {
+        val normalized = normalizeCycleStartDay(day)
+        persist(PreferenceKeys.CYCLE_START_DAY, normalized.toString())
+        _state.update { it.copy(cycleStartDay = normalized) }
     }
 }

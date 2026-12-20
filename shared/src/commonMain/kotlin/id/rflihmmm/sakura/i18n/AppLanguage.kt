@@ -68,6 +68,14 @@ data class SetupStrings(
     val finishButton: String,
 )
 
+data class CycleStrings(
+    val startDayChip: (Int) -> String,
+    val sheetTitle: String,
+    val sheetSubtitle: String,
+    val shortMonthHint: String,
+    val applyAction: String,
+)
+
 data class AboutUpdateStrings(
     val repositoryLabel: String,
     val sectionTitle: String,
@@ -138,6 +146,7 @@ data class SakuraStrings(
     val settingsAboutApp: String,
     val settingsAboutDescription: String,
     val aboutUpdate: AboutUpdateStrings,
+    val cycle: CycleStrings,
     val aboutMaintainerTitle: String,
     val aboutMaintainerSubtitle: String,
     val aboutContributorsTitle: String,
@@ -402,6 +411,13 @@ private val EnglishStrings = SakuraStrings(
         error = "Couldn't check for updates.",
         retry = "Retry",
         releaseNotes = "What's new",
+    ),
+    cycle = CycleStrings(
+        startDayChip = { day -> "Starts day $day" },
+        sheetTitle = "Analysis Start Date",
+        sheetSubtitle = "Choose the day your monthly analytics cycle starts (e.g., payday).",
+        shortMonthHint = "Shorter months automatically adjust to their last day.",
+        applyAction = "Apply",
     ),
     aboutMaintainerTitle = "Maintainer",
     aboutMaintainerSubtitle = "The person behind Sakura",
@@ -723,6 +739,13 @@ private val IndonesianStrings = SakuraStrings(
         error = "Gagal memeriksa pembaruan.",
         retry = "Coba Lagi",
         releaseNotes = "Catatan rilis",
+    ),
+    cycle = CycleStrings(
+        startDayChip = { day -> "Mulai tgl $day" },
+        sheetTitle = "Tanggal Mulai Analisis",
+        sheetSubtitle = "Pilih tanggal dimulainya siklus analitik bulanan (misalnya gajian).",
+        shortMonthHint = "Bulan yang jumlah harinya lebih sedikit otomatis menyesuaikan ke hari terakhir.",
+        applyAction = "Terapkan",
     ),
     aboutMaintainerTitle = "Pengelola",
     aboutMaintainerSubtitle = "Orang di balik pengembangan Sakura",
