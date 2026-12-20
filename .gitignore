@@ -1,3 +1,6 @@
+*.jks
+*.keystore
+keystore.properties
 *.iml
 .kotlin
 .gradle
@@ -5,6 +8,9 @@
 xcuserdata
 !src/**/build/
 local.properties
+*.jks
+*.keystore
+keystore.properties
 .idea
 .DS_Store
 captures

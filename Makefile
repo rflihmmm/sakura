@@ -1,4 +1,4 @@
-.PHONY: devices build install run logs test-device watch clean
+.PHONY: devices build build-release install run logs test-device watch clean
 
 APP_ID := id.rflihmmm.sakura
 GRADLE := ./gradlew
@@ -8,6 +8,9 @@ devices:
 
 build:
 	$(GRADLE) :androidApp:assembleDebug
+
+build-release:
+	$(GRADLE) :androidApp:assembleRelease
 
 install:
 	$(GRADLE) :androidApp:installDebug

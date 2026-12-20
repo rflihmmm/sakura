@@ -1,4 +1,16 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
+
+val keystorePropertiesFile = rootProject.file("keystore.properties")
+val keystoreProperties = Properties().apply {
+    if (keystorePropertiesFile.exists()) {
+        keystorePropertiesFile.inputStream().use(::load)
+    }
+}
+val hasKeystoreConfig = keystorePropertiesFile.exists() &&
+    listOf("storeFile", "storePassword", "keyAlias").all {
+        !keystoreProperties.getProperty(it).isNullOrBlank()
+    }
 
 plugins {
     alias(libs.plugins.androidApplication)
@@ -39,9 +51,24 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+    signingConfigs {
+        create("release") {
+            if (hasKeystoreConfig) {
+                val storePass = keystoreProperties.getProperty("storePassword")
+                storeFile = file(keystoreProperties.getProperty("storeFile"))
+                storePassword = storePass
+                keyAlias = keystoreProperties.getProperty("keyAlias")
+                keyPassword = keystoreProperties.getProperty("keyPassword")
+                    ?.takeIf { it.isNotBlank() } ?: storePass
+            }
+        }
+    }
     buildTypes {
         release {
             isMinifyEnabled = false
+            if (hasKeystoreConfig) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
