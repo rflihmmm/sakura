@@ -29,7 +29,22 @@ private class AndroidGitHubUserClient : GitHubUserClient {
         }
     }
 
+    override suspend fun fetchLatestRelease(repo: String): Result<GitHubRelease?> {
+        return withContext(Dispatchers.IO) {
+            runCatching {
+                val body = fetchJsonOrNullOn404("https://api.github.com/repos/$repo/releases/latest")
+                    ?: return@runCatching null
+                parseGitHubReleaseJson(body)
+            }
+        }
+    }
+
     private fun fetchJson(endpoint: String): String {
+        return fetchJsonOrNullOn404(endpoint, allow404 = false)
+            ?: error("GitHub API error: HTTP 404")
+    }
+
+    private fun fetchJsonOrNullOn404(endpoint: String, allow404: Boolean = true): String? {
         val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 8_000
@@ -39,6 +54,9 @@ private class AndroidGitHubUserClient : GitHubUserClient {
         }
         return try {
             val code = conn.responseCode
+            if (allow404 && code == HttpURLConnection.HTTP_NOT_FOUND) {
+                return null
+            }
             if (code !in 200..299) {
                 error("GitHub API error: HTTP $code")
             }

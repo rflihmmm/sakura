@@ -8,6 +8,7 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.suspendCancellableCoroutine
 import org.jetbrains.skia.Image
 import platform.Foundation.NSData
+import platform.Foundation.NSHTTPURLResponse
 import platform.Foundation.NSMutableURLRequest
 import platform.Foundation.NSString
 import platform.Foundation.NSURL
@@ -35,7 +36,20 @@ private class IosGitHubUserClient : GitHubUserClient {
         return Result.success(parseGitHubContributorsJson(body))
     }
 
+    override suspend fun fetchLatestRelease(repo: String): Result<GitHubRelease?> {
+        val body = fetchJsonOrNullOn404("https://api.github.com/repos/$repo/releases/latest")
+            .getOrElse { return Result.failure(it) }
+            ?: return Result.success(null)
+        return Result.success(parseGitHubReleaseJson(body))
+    }
+
     private suspend fun fetchJson(endpoint: String): Result<String> {
+        return fetchJsonOrNullOn404(endpoint, allow404 = false).mapCatching {
+            it ?: error("GitHub API error: HTTP 404")
+        }
+    }
+
+    private suspend fun fetchJsonOrNullOn404(endpoint: String, allow404: Boolean = true): Result<String?> {
         val url = NSURL.URLWithString(endpoint)
             ?: return Result.failure(IllegalArgumentException("Invalid GitHub URL"))
 
@@ -44,10 +58,19 @@ private class IosGitHubUserClient : GitHubUserClient {
                 setValue("application/vnd.github+json", forHTTPHeaderField = "Accept")
                 setValue("Sakura-KMP-App", forHTTPHeaderField = "User-Agent")
             }
-            val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data: NSData?, _, error ->
+            val task = NSURLSession.sharedSession.dataTaskWithRequest(request) { data: NSData?, response, error ->
                 if (!cont.isActive) return@dataTaskWithRequest
                 if (error != null) {
                     cont.resume(Result.failure(IllegalStateException(error.localizedDescription)))
+                    return@dataTaskWithRequest
+                }
+                val statusCode = (response as? NSHTTPURLResponse)?.statusCode?.toInt()
+                if (allow404 && statusCode == 404) {
+                    cont.resume(Result.success(null))
+                    return@dataTaskWithRequest
+                }
+                if (statusCode != null && statusCode !in 200..299) {
+                    cont.resume(Result.failure(IllegalStateException("GitHub API error: HTTP $statusCode")))
                     return@dataTaskWithRequest
                 }
                 val body = data?.let {

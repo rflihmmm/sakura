@@ -9,6 +9,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.tooling.preview.Preview
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
+import id.rflihmmm.sakura.platform.AndroidAppUpdateController
 import id.rflihmmm.sakura.platform.AndroidBackupFileController
 import id.rflihmmm.sakura.platform.AndroidDailyReminderScheduler
 
@@ -20,6 +21,7 @@ class MainActivity : ComponentActivity() {
         val driverFactory = DatabaseDriverFactory(applicationContext)
         val dailyReminderScheduler = AndroidDailyReminderScheduler(this)
         val backupFileController = AndroidBackupFileController(this)
+        val appUpdateController = AndroidAppUpdateController(applicationContext)
         val appVersion = runCatching {
             @Suppress("DEPRECATION")
             packageManager.getPackageInfo(packageName, 0).versionName.orEmpty()
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
                 driverFactory = driverFactory,
                 dailyReminderScheduler = dailyReminderScheduler,
                 backupFileController = backupFileController,
+                appUpdateController = appUpdateController,
                 appVersion = appVersion,
                 onThemeResolved = { surfaceArgb, isDark ->
                     window.decorView.setBackgroundColor(surfaceArgb)

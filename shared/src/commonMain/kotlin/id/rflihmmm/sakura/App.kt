@@ -57,9 +57,11 @@ import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
 import id.rflihmmm.sakura.i18n.sakuraStrings
+import id.rflihmmm.sakura.platform.AppUpdateController
 import id.rflihmmm.sakura.platform.BackupFileController
 import id.rflihmmm.sakura.platform.DailyReminderCoordinator
 import id.rflihmmm.sakura.platform.DailyReminderScheduler
+import id.rflihmmm.sakura.platform.NoOpAppUpdateController
 import id.rflihmmm.sakura.platform.NoOpBackupFileController
 import id.rflihmmm.sakura.platform.NoOpDailyReminderScheduler
 import id.rflihmmm.sakura.platform.SakuraBackHandler
@@ -100,6 +102,7 @@ fun App(
     driverFactory: DatabaseDriverFactory? = null,
     dailyReminderScheduler: DailyReminderScheduler = NoOpDailyReminderScheduler,
     backupFileController: BackupFileController = NoOpBackupFileController,
+    appUpdateController: AppUpdateController = NoOpAppUpdateController,
     appVersion: String = getAppVersionName(),
     onThemeResolved: (surfaceArgb: Int, isDark: Boolean) -> Unit = { _, _ -> },
 ) {
@@ -316,6 +319,7 @@ fun App(
                                 appVersion = appVersion,
                                 themeColor = preferences.themeColor,
                                 isDarkMode = effectiveDarkMode,
+                                appUpdateController = appUpdateController,
                                 onBackClick = { subRoute = AppSubRoute.SETTINGS },
                             )
                         }
