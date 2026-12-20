@@ -1,5 +1,11 @@
 package id.rflihmmm.sakura.ui.activity
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -10,10 +16,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -38,8 +46,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -119,6 +130,27 @@ fun ActivityScreen(
     var activeFilter by remember { mutableStateOf(ActivityFilter()) }
     var showFilterSheet by remember { mutableStateOf(false) }
 
+    val density = LocalDensity.current
+    val focusManager = LocalFocusManager.current
+    val isImeVisible = WindowInsets.ime.getBottom(density) > 0
+    var isSearchFocused by remember { mutableStateOf(false) }
+    var wasImeVisibleWhileFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isSearchFocused, isImeVisible, searchQuery) {
+        if (!isSearchFocused) {
+            wasImeVisibleWhileFocused = false
+        } else if (isImeVisible) {
+            wasImeVisibleWhileFocused = true
+        } else if (wasImeVisibleWhileFocused) {
+            wasImeVisibleWhileFocused = false
+            if (searchQuery.isBlank()) {
+                focusManager.clearFocus()
+            }
+        }
+    }
+
+    val isCalendarVisible = !isSearchFocused && searchQuery.isBlank()
+
     val baseTransactions = remember(displayedMonth, activeFilter.dateFrom, activeFilter.dateTo, mutationTick) {
         if (activeFilter.hasDateRange) {
             transactionsInDateRange(activeFilter.dateFrom, activeFilter.dateTo)
@@ -154,120 +186,135 @@ fun ActivityScreen(
         contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 14.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        item(key = "top_bar") {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = strings.activityTitle,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-
-                MonthPillNavigator(
-                    yearMonth = displayedMonth,
-                    strings = strings,
-                    onPrevious = {
-                        coroutineScope.launch {
-                            if (pagerState.currentPage > 0) {
-                                pagerState.animateScrollToPage(pagerState.currentPage - 1)
-                            }
-                        }
-                    },
-                    onNext = {
-                        coroutineScope.launch {
-                            if (pagerState.currentPage < PAGER_TOTAL_MONTHS - 1) {
-                                pagerState.animateScrollToPage(pagerState.currentPage + 1)
-                            }
-                        }
-                    },
-                )
-            }
-        }
-
-        item(key = "calendar_card") {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(24.dp),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+        item(key = "top_bar_and_calendar") {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = strings.activityCalendarTitle,
-                        fontSize = 14.sp,
+                        text = strings.activityTitle,
+                        fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
 
-                    Spacer(modifier = Modifier.height(12.dp))
+                    MonthPillNavigator(
+                        yearMonth = displayedMonth,
+                        strings = strings,
+                        onPrevious = {
+                            coroutineScope.launch {
+                                if (pagerState.currentPage > 0) {
+                                    pagerState.animateScrollToPage(pagerState.currentPage - 1)
+                                }
+                            }
+                        },
+                        onNext = {
+                            coroutineScope.launch {
+                                if (pagerState.currentPage < PAGER_TOTAL_MONTHS - 1) {
+                                    pagerState.animateScrollToPage(pagerState.currentPage + 1)
+                                }
+                            }
+                        },
+                    )
+                }
 
-                    // Weekday headers (Mon..Sun)
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainer,
-                        shape = CircleShape,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 6.dp),
+                AnimatedVisibility(
+                    visible = isCalendarVisible,
+                    enter = expandVertically(
+                        expandFrom = Alignment.Top,
+                        animationSpec = tween(durationMillis = 260),
+                    ) + fadeIn(animationSpec = tween(durationMillis = 200)),
+                    exit = shrinkVertically(
+                        shrinkTowards = Alignment.Top,
+                        animationSpec = tween(durationMillis = 240),
+                    ) + fadeOut(animationSpec = tween(durationMillis = 180)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Spacer(modifier = Modifier.height(14.dp))
+                        Surface(
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            strings.activityWeekdays.forEachIndexed { index, dayName ->
-                                val isWeekend = index >= 5
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                            ) {
                                 Text(
-                                    text = dayName,
-                                    fontSize = 11.sp,
-                                    fontWeight = if (isWeekend) FontWeight.Bold else FontWeight.SemiBold,
-                                    color = if (isWeekend) {
-                                        MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
-                                    } else {
-                                        MaterialTheme.colorScheme.onSurfaceVariant
-                                    },
-                                    textAlign = TextAlign.Center,
-                                    modifier = Modifier.weight(1f),
+                                    text = strings.activityCalendarTitle,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                // Weekday headers (Mon..Sun)
+                                Surface(
+                                    color = MaterialTheme.colorScheme.surfaceContainer,
+                                    shape = CircleShape,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(vertical = 6.dp),
+                                    ) {
+                                        strings.activityWeekdays.forEachIndexed { index, dayName ->
+                                            val isWeekend = index >= 5
+                                            Text(
+                                                text = dayName,
+                                                fontSize = 11.sp,
+                                                fontWeight = if (isWeekend) FontWeight.Bold else FontWeight.SemiBold,
+                                                color = if (isWeekend) {
+                                                    MaterialTheme.colorScheme.primary.copy(alpha = 0.85f)
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                                },
+                                                textAlign = TextAlign.Center,
+                                                modifier = Modifier.weight(1f),
+                                            )
+                                        }
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
+                                HorizontalPager(
+                                    state = pagerState,
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) { pageIndex ->
+                                    val pageMonth = todayMonth.plusMonths(pageIndex - PAGER_CENTER_INDEX)
+                                    val pageTransactions = remember(pageMonth, mutationTick) {
+                                        transactionsForMonth(pageMonth.year, pageMonth.month)
+                                    }
+                                    val pageByDate = remember(pageTransactions) {
+                                        pageTransactions.groupBy { SakuraDateTime.epochMillisToLocalDate(it.occurredAt) }
+                                    }
+
+                                    CalendarMonthGrid(
+                                        yearMonth = pageMonth,
+                                        today = today,
+                                        selectedDate = selectedDate,
+                                        transactionsByDate = pageByDate,
+                                        onSelectDate = onSelectedDateChange,
+                                    )
+                                }
+
+                                Spacer(modifier = Modifier.height(12.dp))
+
+                                SelectedDaySummaryBar(
+                                    selectedDate = selectedDate,
+                                    dayTransactions = selectedDayTransactions,
+                                    primaryCurrency = primaryCurrency,
+                                    strings = strings,
                                 )
                             }
                         }
                     }
-
-                    Spacer(modifier = Modifier.height(6.dp))
-
-                    HorizontalPager(
-                        state = pagerState,
-                        modifier = Modifier.fillMaxWidth(),
-                    ) { pageIndex ->
-                        val pageMonth = todayMonth.plusMonths(pageIndex - PAGER_CENTER_INDEX)
-                        val pageTransactions = remember(pageMonth, mutationTick) {
-                            transactionsForMonth(pageMonth.year, pageMonth.month)
-                        }
-                        val pageByDate = remember(pageTransactions) {
-                            pageTransactions.groupBy { SakuraDateTime.epochMillisToLocalDate(it.occurredAt) }
-                        }
-
-                        CalendarMonthGrid(
-                            yearMonth = pageMonth,
-                            today = today,
-                            selectedDate = selectedDate,
-                            transactionsByDate = pageByDate,
-                            onSelectDate = onSelectedDateChange,
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(12.dp))
-
-                    SelectedDaySummaryBar(
-                        selectedDate = selectedDate,
-                        dayTransactions = selectedDayTransactions,
-                        primaryCurrency = primaryCurrency,
-                        strings = strings,
-                    )
                 }
             }
         }
@@ -280,7 +327,13 @@ fun ActivityScreen(
             ) {
                 ActivitySearchBar(
                     query = searchQuery,
-                    onQueryChange = { searchQuery = it },
+                    onQueryChange = { newQuery ->
+                        searchQuery = newQuery
+                        if (newQuery.isBlank() && !isImeVisible) {
+                            focusManager.clearFocus()
+                        }
+                    },
+                    onFocusChange = { isSearchFocused = it },
                     placeholder = strings.activitySearchPlaceholder,
                     modifier = Modifier.weight(1f),
                 )
@@ -569,6 +622,7 @@ private fun FilterIconButton(
 private fun ActivitySearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
+    onFocusChange: (Boolean) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
 ) {
@@ -607,7 +661,11 @@ private fun ActivitySearchBar(
                         fontWeight = FontWeight.Medium,
                     ),
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focusState ->
+                            onFocusChange(focusState.isFocused)
+                        },
                 )
             }
             if (query.isNotEmpty()) {
