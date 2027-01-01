@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -45,21 +47,36 @@ import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import kotlinx.coroutines.launch
 import dev.vicart.compose.material.symbols.MaterialSymbol
 import dev.vicart.compose.material.symbols.MaterialSymbols
 import id.rflihmmm.sakura.data.CategoryColorToken
@@ -341,6 +358,10 @@ fun RecordTransactionSheet(
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
     var suppressSuggestions by remember(editingTransaction) { mutableStateOf(false) }
+    val focusManager = LocalFocusManager.current
+    var sheetRootCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    var labelBoundsInRoot by remember { mutableStateOf<Rect?>(null) }
+    var isLabelFocused by remember { mutableStateOf(false) }
 
     val labelSuggestions = remember(editingTransaction, selectedType, noteInput, suppressSuggestions) {
         if (editingTransaction != null || selectedType == TransactionType.TRANSFER || suppressSuggestions) {
@@ -391,6 +412,26 @@ fun RecordTransactionSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .onGloballyPositioned { sheetRootCoords = it }
+                .pointerInput(Unit) {
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            val downChange = event.changes.firstOrNull { it.changedToDownIgnoreConsumed() }
+                            if (downChange != null && isLabelFocused) {
+                                val rootCoords = sheetRootCoords
+                                val bounds = labelBoundsInRoot
+                                if (rootCoords != null && bounds != null) {
+                                    val touchInRoot = rootCoords.localToRoot(downChange.position)
+                                    if (!bounds.contains(touchInRoot)) {
+                                        suppressSuggestions = true
+                                        focusManager.clearFocus()
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
                 .padding(bottom = 28.dp),
@@ -429,149 +470,172 @@ fun RecordTransactionSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (selectedType != TransactionType.TRANSFER) {
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
+                var labelBarHeightPx by remember { mutableIntStateOf(0) }
+                val suggestionOffsetPx = with(LocalDensity.current) { 6.dp.roundToPx() }
+
+                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val anchorWidth = maxWidth
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = CircleShape,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                            .onGloballyPositioned { labelBoundsInRoot = it.boundsInRoot() }
+                            .onSizeChanged { labelBarHeightPx = it.height },
                     ) {
-                        MaterialSymbol.Outlined.Rounded(
-                            icon = MaterialSymbols.HISTORY,
-                            size = 18.dp,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(modifier = Modifier.width(10.dp))
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (noteInput.isEmpty()) {
-                                Text(
-                                    text = strings.txNoteLabel,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MaterialSymbol.Outlined.Rounded(
+                                icon = MaterialSymbols.HISTORY,
+                                size = 18.dp,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Box(modifier = Modifier.weight(1f)) {
+                                if (noteInput.isEmpty()) {
+                                    Text(
+                                        text = strings.txNoteLabel,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                BasicTextField(
+                                    value = noteInput,
+                                    onValueChange = {
+                                        suppressSuggestions = false
+                                        noteInput = it
+                                    },
+                                    singleLine = true,
+                                    textStyle = TextStyle(
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged { isLabelFocused = it.isFocused },
                                 )
                             }
-                            BasicTextField(
-                                value = noteInput,
-                                onValueChange = {
-                                    suppressSuggestions = false
-                                    noteInput = it
-                                },
-                                singleLine = true,
-                                textStyle = TextStyle(
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                ),
-                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (noteInput.isNotEmpty()) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(
-                                modifier = Modifier
-                                    .size(22.dp)
-                                    .clip(CircleShape)
-                                    .clickable {
-                                        noteInput = ""
-                                        suppressSuggestions = false
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                MaterialSymbol.Filled.Rounded(
-                                    icon = MaterialSymbols.CLOSE,
-                                    size = 15.dp,
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
+                            if (noteInput.isNotEmpty()) {
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(22.dp)
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            noteInput = ""
+                                            suppressSuggestions = false
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    MaterialSymbol.Filled.Rounded(
+                                        icon = MaterialSymbols.CLOSE,
+                                        size = 15.dp,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
                             }
                         }
                     }
-                }
 
-                if (labelSuggestions.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(18.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                            labelSuggestions.forEachIndexed { index, item ->
-                                val itemPocket = activePockets.firstOrNull { it.id == item.pocketId }
-                                val itemCurrency = itemPocket?.effectiveCurrencyCode(primaryCurrency)
-                                    ?: item.effectiveCurrencyCode(primaryCurrency)
-                                val formattedAmount = SakuraCurrencyFormatter.format(
-                                    item.amount,
-                                    itemCurrency,
-                                    numberFormat,
-                                )
-                                val metaParts = listOfNotNull(
-                                    item.categoryName?.takeIf { it.isNotBlank() },
-                                    item.pocketName.takeIf { it.isNotBlank() },
-                                ).joinToString(" • ")
-
-                                Row(
+                    if (isLabelFocused && labelSuggestions.isNotEmpty()) {
+                        Popup(
+                            alignment = Alignment.TopStart,
+                            offset = IntOffset(0, labelBarHeightPx + suggestionOffsetPx),
+                            properties = PopupProperties(focusable = false),
+                        ) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                shape = RoundedCornerShape(18.dp),
+                                shadowElevation = 6.dp,
+                                modifier = Modifier.width(anchorWidth),
+                            ) {
+                                Column(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            suppressSuggestions = true
-                                            noteInput = item.note.trim()
-                                            val resolvedPocket = itemPocket ?: fromPocket
-                                            fromPocket = resolvedPocket
-                                            val resolvedCurrency = resolvedPocket.effectiveCurrencyCode(primaryCurrency)
-                                            amountInput = SakuraCurrencyFormatter.formatMinorUnitsForInput(
-                                                item.amount,
-                                                resolvedCurrency,
-                                            )
-                                            if (item.categoryId != null &&
-                                                allActiveCategoriesForType.any { it.id == item.categoryId }
-                                            ) {
-                                                selectedCategoryId = item.categoryId
-                                            }
-                                            errorMessage = null
-                                        }
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
+                                        .heightIn(max = 220.dp)
+                                        .verticalScroll(rememberScrollState())
+                                        .padding(vertical = 4.dp),
                                 ) {
-                                    CategoryIconBadge(
-                                        iconKey = item.categoryIcon ?: "category",
-                                        colorToken = item.categoryColorToken,
-                                        size = 30.dp,
-                                        iconSize = 16.dp,
-                                    )
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = "${item.note.trim()} · $formattedAmount",
-                                            fontSize = 13.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.onSurface,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                    labelSuggestions.forEachIndexed { index, item ->
+                                        val itemPocket = activePockets.firstOrNull { it.id == item.pocketId }
+                                        val itemCurrency = itemPocket?.effectiveCurrencyCode(primaryCurrency)
+                                            ?: item.effectiveCurrencyCode(primaryCurrency)
+                                        val formattedAmount = SakuraCurrencyFormatter.format(
+                                            item.amount,
+                                            itemCurrency,
+                                            numberFormat,
                                         )
-                                        if (metaParts.isNotEmpty()) {
-                                            Text(
-                                                text = metaParts,
-                                                fontSize = 11.sp,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
+                                        val metaParts = listOfNotNull(
+                                            item.categoryName?.takeIf { it.isNotBlank() },
+                                            item.pocketName.takeIf { it.isNotBlank() },
+                                        ).joinToString(" • ")
+
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clickable {
+                                                    suppressSuggestions = true
+                                                    noteInput = item.note.trim()
+                                                    val resolvedPocket = itemPocket ?: fromPocket
+                                                    fromPocket = resolvedPocket
+                                                    val resolvedCurrency = resolvedPocket.effectiveCurrencyCode(primaryCurrency)
+                                                    amountInput = SakuraCurrencyFormatter.formatMinorUnitsForInput(
+                                                        item.amount,
+                                                        resolvedCurrency,
+                                                    )
+                                                    if (item.categoryId != null &&
+                                                        allActiveCategoriesForType.any { it.id == item.categoryId }
+                                                    ) {
+                                                        selectedCategoryId = item.categoryId
+                                                    }
+                                                    errorMessage = null
+                                                }
+                                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            CategoryIconBadge(
+                                                iconKey = item.categoryIcon ?: "category",
+                                                colorToken = item.categoryColorToken,
+                                                size = 30.dp,
+                                                iconSize = 16.dp,
+                                            )
+                                            Spacer(modifier = Modifier.width(10.dp))
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "${item.note.trim()} · $formattedAmount",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                if (metaParts.isNotEmpty()) {
+                                                    Text(
+                                                        text = metaParts,
+                                                        fontSize = 11.sp,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        if (index < labelSuggestions.lastIndex) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                                modifier = Modifier.padding(horizontal = 12.dp),
                                             )
                                         }
                                     }
-                                }
-                                if (index < labelSuggestions.lastIndex) {
-                                    HorizontalDivider(
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                        modifier = Modifier.padding(horizontal = 12.dp),
-                                    )
                                 }
                             }
                         }
