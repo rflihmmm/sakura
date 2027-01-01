@@ -592,13 +592,12 @@ fun CategoryPickerSheet(
                             ) {
                                 Box(contentAlignment = Alignment.TopEnd) {
                                     Surface(
-                                        color = colors.containerColor,
-                                        shape = RoundedCornerShape(18.dp),
-                                        border = if (isHighlighted) {
-                                            BorderStroke(2.dp, colors.accentColor)
+                                        color = if (isHighlighted) {
+                                            colors.containerColor
                                         } else {
-                                            null
+                                            colors.containerColor.copy(alpha = 0.65f)
                                         },
+                                        shape = RoundedCornerShape(18.dp),
                                         modifier = Modifier.size(54.dp),
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
@@ -674,7 +673,6 @@ fun CategoryPickerSheet(
                             Surface(
                                 color = parentColors.containerColor.copy(alpha = 0.35f),
                                 shape = RoundedCornerShape(20.dp),
-                                border = BorderStroke(1.dp, parentColors.accentColor.copy(alpha = 0.3f)),
                                 modifier = Modifier.fillMaxWidth(),
                             ) {
                                 Column(
@@ -710,11 +708,6 @@ fun CategoryPickerSheet(
                                                     MaterialTheme.colorScheme.surface
                                                 },
                                                 shape = CircleShape,
-                                                border = if (parentSelected) {
-                                                    null
-                                                } else {
-                                                    BorderStroke(1.dp, parentColors.accentColor.copy(alpha = 0.45f))
-                                                },
                                                 modifier = Modifier
                                                     .clip(CircleShape)
                                                     .clickable {
@@ -765,14 +758,6 @@ fun CategoryPickerSheet(
                                                     MaterialTheme.colorScheme.surface
                                                 },
                                                 shape = CircleShape,
-                                                border = BorderStroke(
-                                                    width = if (subSelected) 1.5.dp else 1.dp,
-                                                    color = if (subSelected) {
-                                                        subColors.accentColor
-                                                    } else {
-                                                        MaterialTheme.colorScheme.outlineVariant
-                                                    },
-                                                ),
                                                 modifier = Modifier
                                                     .clip(CircleShape)
                                                     .clickable {

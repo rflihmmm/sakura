@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -46,10 +47,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -424,25 +429,77 @@ fun RecordTransactionSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (selectedType != TransactionType.TRANSFER) {
-                OutlinedTextField(
-                    value = noteInput,
-                    onValueChange = {
-                        suppressSuggestions = false
-                        noteInput = it
-                    },
-                    label = { Text(strings.txNoteLabel) },
-                    placeholder = { Text(strings.txNotePlaceholder) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
+                Surface(
+                    color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    shape = CircleShape,
                     modifier = Modifier.fillMaxWidth(),
-                )
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MaterialSymbol.Outlined.Rounded(
+                            icon = MaterialSymbols.HISTORY,
+                            size = 18.dp,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (noteInput.isEmpty()) {
+                                Text(
+                                    text = strings.txNoteLabel,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            BasicTextField(
+                                value = noteInput,
+                                onValueChange = {
+                                    suppressSuggestions = false
+                                    noteInput = it
+                                },
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                ),
+                                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                        if (noteInput.isNotEmpty()) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(22.dp)
+                                    .clip(CircleShape)
+                                    .clickable {
+                                        noteInput = ""
+                                        suppressSuggestions = false
+                                    },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                MaterialSymbol.Filled.Rounded(
+                                    icon = MaterialSymbols.CLOSE,
+                                    size = 15.dp,
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
 
                 if (labelSuggestions.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(6.dp))
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerLow,
                         shape = RoundedCornerShape(18.dp),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(vertical = 4.dp)) {
@@ -524,30 +581,96 @@ fun RecordTransactionSheet(
                 Spacer(modifier = Modifier.height(12.dp))
             }
 
-            OutlinedTextField(
-                value = amountInput,
-                onValueChange = { raw ->
-                    amountInput = SakuraCurrencyFormatter.normalizeNominalInput(
-                        previousCanonical = amountInput,
-                        newRaw = raw,
-                        currencyCode = fromCurrency,
-                        numberFormat = numberFormat,
-                    )
-                    errorMessage = null
-                },
-                label = { Text("${strings.txAmountLabel} ($fromCurrency)") },
-                visualTransformation = NominalVisualTransformation(numberFormat),
-                keyboardOptions = KeyboardOptions(
-                    keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(fromCurrency)) {
-                        KeyboardType.Decimal
-                    } else {
-                        KeyboardType.Number
-                    },
-                ),
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+            val heroContainerColor = when (selectedType) {
+                TransactionType.EXPENSE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f)
+                TransactionType.INCOME -> MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
+                TransactionType.TRANSFER -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+            }
+            val heroAccentColor = when (selectedType) {
+                TransactionType.EXPENSE -> MaterialTheme.colorScheme.primary
+                TransactionType.INCOME -> MaterialTheme.colorScheme.tertiary
+                TransactionType.TRANSFER -> MaterialTheme.colorScheme.onSecondaryContainer
+            }
+            val currencySymbol = remember(fromCurrency) {
+                SakuraCurrencyFormatter.valasCurrencies
+                    .firstOrNull { it.code.equals(fromCurrency, ignoreCase = true) }
+                    ?.symbol
+                    ?: fromCurrency
+            }
+
+            Surface(
+                color = heroContainerColor,
+                shape = RoundedCornerShape(24.dp),
                 modifier = Modifier.fillMaxWidth(),
-            )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
+                ) {
+                    Text(
+                        text = strings.txAmountLabel,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = currencySymbol,
+                            fontSize = 34.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (amountInput.isEmpty()) {
+                                heroAccentColor.copy(alpha = 0.45f)
+                            } else {
+                                heroAccentColor
+                            },
+                        )
+                        Spacer(modifier = Modifier.width(if (currencySymbol.length > 1) 8.dp else 4.dp))
+                        Box(modifier = Modifier.weight(1f)) {
+                            if (amountInput.isEmpty()) {
+                                Text(
+                                    text = "0",
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = heroAccentColor.copy(alpha = 0.32f),
+                                )
+                            }
+                            BasicTextField(
+                                value = amountInput,
+                                onValueChange = { raw ->
+                                    amountInput = SakuraCurrencyFormatter.normalizeNominalInput(
+                                        previousCanonical = amountInput,
+                                        newRaw = raw,
+                                        currencyCode = fromCurrency,
+                                        numberFormat = numberFormat,
+                                    )
+                                    errorMessage = null
+                                },
+                                visualTransformation = NominalVisualTransformation(numberFormat),
+                                keyboardOptions = KeyboardOptions(
+                                    keyboardType = if (SakuraCurrencyFormatter.supportsDecimals(fromCurrency)) {
+                                        KeyboardType.Decimal
+                                    } else {
+                                        KeyboardType.Number
+                                    },
+                                ),
+                                singleLine = true,
+                                textStyle = TextStyle(
+                                    fontSize = 34.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = heroAccentColor,
+                                ),
+                                cursorBrush = SolidColor(heroAccentColor),
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
+                    }
+                }
+            }
 
             if (selectedType != TransactionType.TRANSFER) {
                 Spacer(modifier = Modifier.height(14.dp))
@@ -584,14 +707,6 @@ fun RecordTransactionSheet(
                                 MaterialTheme.colorScheme.surfaceContainerLow
                             },
                             shape = CircleShape,
-                            border = BorderStroke(
-                                width = if (isSelected) 1.5.dp else 1.dp,
-                                color = if (isSelected) {
-                                    catColors.accentColor
-                                } else {
-                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                                },
-                            ),
                             modifier = Modifier
                                 .clip(CircleShape)
                                 .clickable {
@@ -636,7 +751,6 @@ fun RecordTransactionSheet(
                     Surface(
                         color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = CircleShape,
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
                         modifier = Modifier
                             .clip(CircleShape)
                             .clickable { showCategoryPicker = true },
@@ -1014,9 +1128,8 @@ private fun PocketSelectorCard(
         )
         Spacer(modifier = Modifier.height(6.dp))
         Surface(
-            color = selectedColors.containerColor.copy(alpha = 0.45f),
+            color = selectedColors.containerColor.copy(alpha = 0.55f),
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, selectedColors.accentColor.copy(alpha = 0.55f)),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(18.dp))
@@ -1071,7 +1184,6 @@ private fun PocketSelectorCard(
             primaryCurrency = primaryCurrency,
             onSelectPocket = { pocket ->
                 onSelect(pocket)
-                showPicker = false
             },
             onDismiss = { showPicker = false },
         )
@@ -1091,6 +1203,22 @@ private fun PocketPickerSheet(
     val strings = sakuraStrings()
     val numberFormat = LocalNumberFormatStyle.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+    val dismissWithAnimation: () -> Unit = {
+        if (!isDismissing) {
+            isDismissing = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                } else {
+                    isDismissing = false
+                }
+            }
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1127,23 +1255,18 @@ private fun PocketPickerSheet(
 
                 Surface(
                     color = if (isSelected) {
-                        colors.containerColor.copy(alpha = 0.55f)
+                        colors.containerColor.copy(alpha = 0.65f)
                     } else {
                         MaterialTheme.colorScheme.surfaceContainerLow
                     },
                     shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(
-                        width = if (isSelected) 1.5.dp else 1.dp,
-                        color = if (isSelected) {
-                            colors.accentColor
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                        },
-                    ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(18.dp))
-                        .clickable { onSelectPocket(pocket) },
+                        .clickable {
+                            onSelectPocket(pocket)
+                            dismissWithAnimation()
+                        },
                 ) {
                     Row(
                         modifier = Modifier
@@ -1240,7 +1363,6 @@ private fun CompactDateTimeButton(
         Surface(
             color = MaterialTheme.colorScheme.surfaceContainerLow,
             shape = RoundedCornerShape(14.dp),
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(14.dp))
