@@ -63,6 +63,7 @@ import id.rflihmmm.sakura.data.CategoryType
 import id.rflihmmm.sakura.data.ExchangeRateClient
 import id.rflihmmm.sakura.data.ExchangeRateQuote
 import id.rflihmmm.sakura.data.PocketItem
+import id.rflihmmm.sakura.data.PocketWalletType
 import id.rflihmmm.sakura.data.SakuraCurrency
 import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.SakuraCurrencyFormatter
@@ -422,104 +423,106 @@ fun RecordTransactionSheet(
 
             Spacer(modifier = Modifier.height(14.dp))
 
-            OutlinedTextField(
-                value = noteInput,
-                onValueChange = {
-                    suppressSuggestions = false
-                    noteInput = it
-                },
-                label = { Text(strings.txNoteLabel) },
-                placeholder = { Text(strings.txNotePlaceholder) },
-                singleLine = true,
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
-
-            if (labelSuggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(6.dp))
-                Surface(
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                    shape = RoundedCornerShape(18.dp),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+            if (selectedType != TransactionType.TRANSFER) {
+                OutlinedTextField(
+                    value = noteInput,
+                    onValueChange = {
+                        suppressSuggestions = false
+                        noteInput = it
+                    },
+                    label = { Text(strings.txNoteLabel) },
+                    placeholder = { Text(strings.txNotePlaceholder) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(modifier = Modifier.padding(vertical = 4.dp)) {
-                        labelSuggestions.forEachIndexed { index, item ->
-                            val itemPocket = activePockets.firstOrNull { it.id == item.pocketId }
-                            val itemCurrency = itemPocket?.effectiveCurrencyCode(primaryCurrency)
-                                ?: item.effectiveCurrencyCode(primaryCurrency)
-                            val formattedAmount = SakuraCurrencyFormatter.format(
-                                item.amount,
-                                itemCurrency,
-                                numberFormat,
-                            )
-                            val metaParts = listOfNotNull(
-                                item.categoryName?.takeIf { it.isNotBlank() },
-                                item.pocketName.takeIf { it.isNotBlank() },
-                            ).joinToString(" • ")
+                )
 
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable {
-                                        suppressSuggestions = true
-                                        noteInput = item.note.trim()
-                                        val resolvedPocket = itemPocket ?: fromPocket
-                                        fromPocket = resolvedPocket
-                                        val resolvedCurrency = resolvedPocket.effectiveCurrencyCode(primaryCurrency)
-                                        amountInput = SakuraCurrencyFormatter.formatMinorUnitsForInput(
-                                            item.amount,
-                                            resolvedCurrency,
-                                        )
-                                        if (item.categoryId != null &&
-                                            allActiveCategoriesForType.any { it.id == item.categoryId }
-                                        ) {
-                                            selectedCategoryId = item.categoryId
-                                        }
-                                        errorMessage = null
-                                    }
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CategoryIconBadge(
-                                    iconKey = item.categoryIcon ?: "category",
-                                    colorToken = item.categoryColorToken,
-                                    size = 30.dp,
-                                    iconSize = 16.dp,
+                if (labelSuggestions.isNotEmpty()) {
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerLow,
+                        shape = RoundedCornerShape(18.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                            labelSuggestions.forEachIndexed { index, item ->
+                                val itemPocket = activePockets.firstOrNull { it.id == item.pocketId }
+                                val itemCurrency = itemPocket?.effectiveCurrencyCode(primaryCurrency)
+                                    ?: item.effectiveCurrencyCode(primaryCurrency)
+                                val formattedAmount = SakuraCurrencyFormatter.format(
+                                    item.amount,
+                                    itemCurrency,
+                                    numberFormat,
                                 )
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = "${item.note.trim()} · $formattedAmount",
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
+                                val metaParts = listOfNotNull(
+                                    item.categoryName?.takeIf { it.isNotBlank() },
+                                    item.pocketName.takeIf { it.isNotBlank() },
+                                ).joinToString(" • ")
+
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            suppressSuggestions = true
+                                            noteInput = item.note.trim()
+                                            val resolvedPocket = itemPocket ?: fromPocket
+                                            fromPocket = resolvedPocket
+                                            val resolvedCurrency = resolvedPocket.effectiveCurrencyCode(primaryCurrency)
+                                            amountInput = SakuraCurrencyFormatter.formatMinorUnitsForInput(
+                                                item.amount,
+                                                resolvedCurrency,
+                                            )
+                                            if (item.categoryId != null &&
+                                                allActiveCategoriesForType.any { it.id == item.categoryId }
+                                            ) {
+                                                selectedCategoryId = item.categoryId
+                                            }
+                                            errorMessage = null
+                                        }
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CategoryIconBadge(
+                                        iconKey = item.categoryIcon ?: "category",
+                                        colorToken = item.categoryColorToken,
+                                        size = 30.dp,
+                                        iconSize = 16.dp,
                                     )
-                                    if (metaParts.isNotEmpty()) {
+                                    Spacer(modifier = Modifier.width(10.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(
-                                            text = metaParts,
-                                            fontSize = 11.sp,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            text = "${item.note.trim()} · $formattedAmount",
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = MaterialTheme.colorScheme.onSurface,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
+                                        if (metaParts.isNotEmpty()) {
+                                            Text(
+                                                text = metaParts,
+                                                fontSize = 11.sp,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
                                     }
                                 }
-                            }
-                            if (index < labelSuggestions.lastIndex) {
-                                HorizontalDivider(
-                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-                                    modifier = Modifier.padding(horizontal = 12.dp),
-                                )
+                                if (index < labelSuggestions.lastIndex) {
+                                    HorizontalDivider(
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    )
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+            }
 
             OutlinedTextField(
                 value = amountInput,
@@ -663,37 +666,65 @@ fun RecordTransactionSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (selectedType == TransactionType.TRANSFER) {
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Box(modifier = Modifier.weight(1f)) {
-                        CompactPocketDropdown(
-                            label = strings.txFromPocketLabel,
-                            pockets = activePockets,
-                            selected = fromPocket,
-                            primaryCurrency = primaryCurrency,
-                            onSelect = {
-                                fromPocket = it
-                                errorMessage = null
-                            },
-                        )
+                    PocketSelectorCard(
+                        label = strings.txFromPocketLabel,
+                        pockets = activePockets,
+                        selected = fromPocket,
+                        primaryCurrency = primaryCurrency,
+                        onSelect = { picked ->
+                            if (picked.id == toPocket.id) {
+                                toPocket = fromPocket
+                            }
+                            fromPocket = picked
+                            errorMessage = null
+                        },
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                            shape = CircleShape,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .clickable {
+                                    val temp = fromPocket
+                                    fromPocket = toPocket
+                                    toPocket = temp
+                                    errorMessage = null
+                                },
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                MaterialSymbol.Filled.Rounded(
+                                    icon = MaterialSymbols.SWAP_VERT,
+                                    size = 18.dp,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
                     }
-                    Box(modifier = Modifier.weight(1f)) {
-                        CompactPocketDropdown(
-                            label = strings.txToPocketLabel,
-                            pockets = activePockets,
-                            selected = toPocket,
-                            primaryCurrency = primaryCurrency,
-                            onSelect = {
-                                toPocket = it
-                                errorMessage = null
-                            },
-                        )
-                    }
+                    PocketSelectorCard(
+                        label = strings.txToPocketLabel,
+                        pockets = activePockets,
+                        selected = toPocket,
+                        primaryCurrency = primaryCurrency,
+                        onSelect = { picked ->
+                            if (picked.id == fromPocket.id) {
+                                fromPocket = toPocket
+                            }
+                            toPocket = picked
+                            errorMessage = null
+                        },
+                    )
                 }
             } else {
-                CompactPocketDropdown(
+                PocketSelectorCard(
                     label = strings.txFromPocketLabel,
                     pockets = activePockets,
                     selected = fromPocket,
@@ -831,7 +862,7 @@ fun RecordTransactionSheet(
                             if (selectedType == TransactionType.TRANSFER) toPocket.id else null,
                             if (selectedType == TransactionType.TRANSFER) null else selectedCategoryId,
                             occurredAtMillis,
-                            noteInput,
+                            if (selectedType == TransactionType.TRANSFER) "" else noteInput,
                             convertedAmount,
                         )
                         when (res) {
@@ -962,14 +993,18 @@ fun RecordTransactionSheet(
 }
 
 @Composable
-private fun CompactPocketDropdown(
+private fun PocketSelectorCard(
     label: String,
     pockets: List<PocketItem>,
     selected: PocketItem,
     primaryCurrency: SakuraCurrency,
     onSelect: (PocketItem) -> Unit,
 ) {
-    var expanded by remember { mutableStateOf(false) }
+    val numberFormat = LocalNumberFormatStyle.current
+    val selectedColors = resolveCategoryColors(selected.colorToken)
+    val selectedCode = selected.effectiveCurrencyCode(primaryCurrency)
+    var showPicker by remember { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxWidth()) {
         Text(
             text = label,
@@ -978,55 +1013,209 @@ private fun CompactPocketDropdown(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(modifier = Modifier.height(6.dp))
-        Box {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
-                shape = RoundedCornerShape(14.dp),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        Surface(
+            color = selectedColors.containerColor.copy(alpha = 0.45f),
+            shape = RoundedCornerShape(18.dp),
+            border = BorderStroke(1.dp, selectedColors.accentColor.copy(alpha = 0.55f)),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .clickable { showPicker = true },
+        ) {
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .clickable { expanded = true },
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
+                CategoryIconBadge(
+                    iconKey = selected.iconKey,
+                    colorToken = selected.colorToken,
+                    size = 40.dp,
+                    iconSize = 20.dp,
+                    cornerRadius = 14.dp,
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = selected.name,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
                     )
-                    MaterialSymbol.Filled.Rounded(
-                        icon = MaterialSymbols.KEYBOARD_ARROW_DOWN,
-                        size = 18.dp,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    Text(
+                        text = SakuraCurrencyFormatter.format(selected.balance, selectedCode, numberFormat),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
+                MaterialSymbol.Filled.Rounded(
+                    icon = MaterialSymbols.KEYBOARD_ARROW_DOWN,
+                    size = 20.dp,
+                    tint = selectedColors.contentColor,
+                )
             }
+        }
+    }
 
-            DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false },
-            ) {
-                val numberFormat = LocalNumberFormatStyle.current
-                pockets.forEach { pocket ->
-                    val code = pocket.effectiveCurrencyCode(primaryCurrency)
-                    DropdownMenuItem(
-                        text = {
-                            Text("${pocket.name} (${SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat)})")
+    if (showPicker) {
+        PocketPickerSheet(
+            title = label,
+            pockets = pockets,
+            selectedPocketId = selected.id,
+            primaryCurrency = primaryCurrency,
+            onSelectPocket = { pocket ->
+                onSelect(pocket)
+                showPicker = false
+            },
+            onDismiss = { showPicker = false },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun PocketPickerSheet(
+    title: String,
+    pockets: List<PocketItem>,
+    selectedPocketId: Long,
+    primaryCurrency: SakuraCurrency,
+    onSelectPocket: (PocketItem) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val strings = sakuraStrings()
+    val numberFormat = LocalNumberFormatStyle.current
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 24.dp)
+                .padding(bottom = 28.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Text(
+                text = title,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+
+            pockets.forEach { pocket ->
+                val colors = resolveCategoryColors(pocket.colorToken)
+                val isSelected = pocket.id == selectedPocketId
+                val code = pocket.effectiveCurrencyCode(primaryCurrency)
+                val walletTypeLabel = when (pocket.walletType) {
+                    PocketWalletType.BANK -> strings.pocketsTypeBank
+                    PocketWalletType.EWALLET -> strings.pocketsTypeEwallet
+                    PocketWalletType.CASH -> strings.pocketsTypeCash
+                    PocketWalletType.VALAS -> "${strings.pocketsTypeValas} • $code"
+                }
+
+                Surface(
+                    color = if (isSelected) {
+                        colors.containerColor.copy(alpha = 0.55f)
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerLow
+                    },
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(
+                        width = if (isSelected) 1.5.dp else 1.dp,
+                        color = if (isSelected) {
+                            colors.accentColor
+                        } else {
+                            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         },
-                        onClick = {
-                            expanded = false
-                            onSelect(pocket)
-                        },
-                    )
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable { onSelectPocket(pocket) },
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CategoryIconBadge(
+                            iconKey = pocket.iconKey,
+                            colorToken = pocket.colorToken,
+                            size = 42.dp,
+                            iconSize = 21.dp,
+                            cornerRadius = 14.dp,
+                        )
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = pocket.name,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            Spacer(modifier = Modifier.height(3.dp))
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Text(
+                                    text = walletTypeLabel,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                                if (pocket.isPrimary) {
+                                    Surface(
+                                        color = colors.accentColor.copy(alpha = 0.16f),
+                                        shape = CircleShape,
+                                    ) {
+                                        Text(
+                                            text = strings.pocketsPrimaryBadge,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = colors.contentColor,
+                                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 1.dp),
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                text = SakuraCurrencyFormatter.format(pocket.balance, code, numberFormat),
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                            if (isSelected) {
+                                Spacer(modifier = Modifier.height(2.dp))
+                                MaterialSymbol.Filled.Rounded(
+                                    icon = MaterialSymbols.CHECK,
+                                    size = 16.dp,
+                                    tint = colors.accentColor,
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
