@@ -38,7 +38,9 @@ import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -476,6 +478,23 @@ fun CategoryPickerSheet(
     onManageCategories: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val coroutineScope = rememberCoroutineScope()
+    var isDismissing by remember { mutableStateOf(false) }
+    val dismissWithAnimation: (() -> Unit) -> Unit = { afterDismiss ->
+        if (!isDismissing) {
+            isDismissing = true
+            coroutineScope.launch {
+                sheetState.hide()
+            }.invokeOnCompletion {
+                if (!sheetState.isVisible) {
+                    onDismiss()
+                    afterDismiss()
+                } else {
+                    isDismissing = false
+                }
+            }
+        }
+    }
     val initialExpandedParentId = remember(groups, selectedCategoryId) {
         if (selectedCategoryId == null) {
             null
@@ -525,8 +544,7 @@ fun CategoryPickerSheet(
                             .size(36.dp)
                             .clip(CircleShape)
                             .clickable {
-                                onDismiss()
-                                onManageCategories()
+                                dismissWithAnimation(onManageCategories)
                             },
                     ) {
                         Box(contentAlignment = Alignment.Center) {
@@ -566,7 +584,7 @@ fun CategoryPickerSheet(
                                             expandedParentId = if (isExpanded) null else parent.id
                                         } else {
                                             onSelectCategory(parent)
-                                            onDismiss()
+                                            dismissWithAnimation {}
                                         }
                                     }
                                     .padding(vertical = 6.dp, horizontal = 2.dp),
@@ -701,7 +719,7 @@ fun CategoryPickerSheet(
                                                     .clip(CircleShape)
                                                     .clickable {
                                                         onSelectCategory(parent)
-                                                        onDismiss()
+                                                        dismissWithAnimation {}
                                                     },
                                             ) {
                                                 Row(
@@ -759,7 +777,7 @@ fun CategoryPickerSheet(
                                                     .clip(CircleShape)
                                                     .clickable {
                                                         onSelectCategory(sub)
-                                                        onDismiss()
+                                                        dismissWithAnimation {}
                                                     },
                                             ) {
                                                 Row(
