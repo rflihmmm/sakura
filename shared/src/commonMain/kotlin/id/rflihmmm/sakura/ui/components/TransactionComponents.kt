@@ -1,6 +1,7 @@
 package id.rflihmmm.sakura.ui.components
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -191,6 +192,18 @@ fun TransactionRowCard(
     }
 }
 
+data class RecordTransactionDraft(
+    val type: TransactionType,
+    val fromPocketId: Long,
+    val toPocketId: Long,
+    val amountInput: String,
+    val selectedDate: SimpleDate,
+    val selectedHour: Int,
+    val selectedMinute: Int,
+    val noteInput: String,
+    val selectedCategoryId: Long?,
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun RecordTransactionSheet(
@@ -202,6 +215,8 @@ fun RecordTransactionSheet(
     initialType: TransactionType = TransactionType.EXPENSE,
     lockTransactionType: Boolean = false,
     editingTransaction: TransactionItem? = null,
+    initialDraft: RecordTransactionDraft? = null,
+    onOpenManageCategories: ((RecordTransactionDraft) -> Unit)? = null,
     onSuggestLabels: (TransactionType, String) -> List<TransactionItem> = { _, _ -> emptyList() },
     onDismiss: () -> Unit,
     onSave: (
@@ -223,42 +238,51 @@ fun RecordTransactionSheet(
     val activePockets = remember(pockets) { pockets.filter { !it.isArchived } }
     if (activePockets.isEmpty()) return
 
-    var selectedType by remember(editingTransaction, initialType) {
-        mutableStateOf(editingTransaction?.type ?: initialType)
+    var selectedType by remember(editingTransaction, initialType, initialDraft) {
+        mutableStateOf(initialDraft?.type ?: editingTransaction?.type ?: initialType)
     }
-    var fromPocket by remember(editingTransaction, activePockets) {
+    var fromPocket by remember(editingTransaction, activePockets, initialDraft) {
         mutableStateOf(
-            editingTransaction?.let { tx -> activePockets.firstOrNull { it.id == tx.pocketId } }
+            initialDraft?.fromPocketId?.let { id -> activePockets.firstOrNull { it.id == id } }
+                ?: editingTransaction?.let { tx -> activePockets.firstOrNull { it.id == tx.pocketId } }
                 ?: activePockets.first(),
         )
     }
-    var amountInput by remember(editingTransaction) {
+    var amountInput by remember(editingTransaction, initialDraft) {
         mutableStateOf(
-            editingTransaction?.let { tx ->
-                SakuraCurrencyFormatter.formatMinorUnitsForInput(
-                    tx.amount,
-                    tx.effectiveCurrencyCode(primaryCurrency),
-                )
-            }.orEmpty(),
+            initialDraft?.amountInput
+                ?: editingTransaction?.let { tx ->
+                    SakuraCurrencyFormatter.formatMinorUnitsForInput(
+                        tx.amount,
+                        tx.effectiveCurrencyCode(primaryCurrency),
+                    )
+                }.orEmpty(),
         )
     }
-    var selectedDate by remember(editingTransaction, initialDate) {
+    var selectedDate by remember(editingTransaction, initialDate, initialDraft) {
         mutableStateOf(
-            editingTransaction?.let { SakuraDateTime.epochMillisToLocalDate(it.occurredAt) } ?: initialDate,
+            initialDraft?.selectedDate
+                ?: editingTransaction?.let { SakuraDateTime.epochMillisToLocalDate(it.occurredAt) }
+                ?: initialDate,
         )
     }
-    val initialTime = remember(editingTransaction) {
-        val millis = editingTransaction?.occurredAt ?: SakuraDateTime.currentTimeMillis()
-        SakuraDateTime.epochMillisToHourMinute(millis)
+    val initialTime = remember(editingTransaction, initialDraft) {
+        if (initialDraft != null) {
+            initialDraft.selectedHour to initialDraft.selectedMinute
+        } else {
+            val millis = editingTransaction?.occurredAt ?: SakuraDateTime.currentTimeMillis()
+            SakuraDateTime.epochMillisToHourMinute(millis)
+        }
     }
-    var selectedHour by remember(editingTransaction) { mutableStateOf(initialTime.first) }
-    var selectedMinute by remember(editingTransaction) { mutableStateOf(initialTime.second) }
-    var noteInput by remember(editingTransaction) {
-        mutableStateOf(editingTransaction?.note.orEmpty())
+    var selectedHour by remember(editingTransaction, initialDraft) { mutableStateOf(initialTime.first) }
+    var selectedMinute by remember(editingTransaction, initialDraft) { mutableStateOf(initialTime.second) }
+    var noteInput by remember(editingTransaction, initialDraft) {
+        mutableStateOf(initialDraft?.noteInput ?: editingTransaction?.note.orEmpty())
     }
-    var toPocket by remember(editingTransaction, activePockets) {
+    var toPocket by remember(editingTransaction, activePockets, initialDraft) {
         mutableStateOf(
-            editingTransaction?.toPocketId?.let { destId -> activePockets.firstOrNull { it.id == destId } }
+            initialDraft?.toPocketId?.let { destId -> activePockets.firstOrNull { it.id == destId } }
+                ?: editingTransaction?.toPocketId?.let { destId -> activePockets.firstOrNull { it.id == destId } }
                 ?: activePockets.getOrElse(1) { activePockets.first() },
         )
     }
@@ -271,11 +295,29 @@ fun RecordTransactionSheet(
         categoryGroups.flatMap { listOf(it.parent) + it.subCategories }
     }
 
-    var selectedCategoryId by remember(editingTransaction, selectedType) {
+    var selectedCategoryId by remember(editingTransaction, selectedType, initialDraft) {
         mutableStateOf(
-            editingTransaction?.categoryId?.takeIf { id ->
+            initialDraft?.selectedCategoryId?.takeIf { id ->
                 allActiveCategoriesForType.any { it.id == id }
-            } ?: categoryGroups.firstOrNull()?.parent?.id,
+            }
+                ?: editingTransaction?.categoryId?.takeIf { id ->
+                    allActiveCategoriesForType.any { it.id == id }
+                }
+                ?: categoryGroups.firstOrNull()?.parent?.id,
+        )
+    }
+
+    val snapshotDraft: () -> RecordTransactionDraft = {
+        RecordTransactionDraft(
+            type = selectedType,
+            fromPocketId = fromPocket.id,
+            toPocketId = toPocket.id,
+            amountInput = amountInput,
+            selectedDate = selectedDate,
+            selectedHour = selectedHour,
+            selectedMinute = selectedMinute,
+            noteInput = noteInput,
+            selectedCategoryId = selectedCategoryId,
         )
     }
 
@@ -516,36 +558,105 @@ fun RecordTransactionSheet(
 
                 val quickParents = categoryGroups.map { it.parent }.take(5)
                 val selectedItem = allActiveCategoriesForType.firstOrNull { it.id == selectedCategoryId }
+                val displayedPills = buildList {
+                    if (selectedItem != null && quickParents.none { it.id == selectedItem.id }) {
+                        add(selectedItem)
+                    }
+                    addAll(quickParents)
+                }
 
                 FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    quickParents.forEach { cat ->
-                        FilterChip(
-                            selected = selectedCategoryId == cat.id,
-                            onClick = {
-                                selectedCategoryId = cat.id
-                                errorMessage = null
+                    displayedPills.forEach { cat ->
+                        val catColors = resolveCategoryColors(cat.colorToken)
+                        val isSelected = selectedCategoryId == cat.id
+                        val isOutsideQuickParents = quickParents.none { it.id == cat.id }
+                        Surface(
+                            color = if (isSelected) {
+                                catColors.containerColor
+                            } else {
+                                MaterialTheme.colorScheme.surfaceContainerLow
                             },
-                            label = { Text(cat.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
                             shape = CircleShape,
-                        )
+                            border = BorderStroke(
+                                width = if (isSelected) 1.5.dp else 1.dp,
+                                color = if (isSelected) {
+                                    catColors.accentColor
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+                                },
+                            ),
+                            modifier = Modifier
+                                .clip(CircleShape)
+                                .clickable {
+                                    if (isOutsideQuickParents && isSelected) {
+                                        showCategoryPicker = true
+                                    } else {
+                                        selectedCategoryId = cat.id
+                                        errorMessage = null
+                                    }
+                                },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(start = 6.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(24.dp)
+                                        .clip(CircleShape)
+                                        .background(catColors.containerColor),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    MaterialSymbol.Filled.Rounded(
+                                        icon = SakuraIconCatalog.resolve(cat.iconKey),
+                                        size = 14.dp,
+                                        tint = catColors.contentColor,
+                                    )
+                                }
+                                Text(
+                                    text = cat.name,
+                                    fontSize = 12.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
-                    if (selectedItem != null && quickParents.none { it.id == selectedItem.id }) {
-                        FilterChip(
-                            selected = true,
-                            onClick = { showCategoryPicker = true },
-                            label = { Text(selectedItem.name, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-                            shape = CircleShape,
-                        )
-                    }
-                    FilterChip(
-                        selected = false,
-                        onClick = { showCategoryPicker = true },
-                        label = { Text(strings.txAllCategoriesChip, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
+
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
                         shape = CircleShape,
-                    )
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)),
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .clickable { showCategoryPicker = true },
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(start = 8.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            MaterialSymbol.Filled.Rounded(
+                                icon = MaterialSymbols.APPS,
+                                size = 16.dp,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = strings.txAllCategoriesChip,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                maxLines = 1,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -749,6 +860,9 @@ fun RecordTransactionSheet(
                 errorMessage = null
             },
             onDismiss = { showCategoryPicker = false },
+            onManageCategories = onOpenManageCategories?.let { openManage ->
+                { openManage(snapshotDraft()) }
+            },
         )
     }
 

@@ -1,5 +1,10 @@
 package id.rflihmmm.sakura.ui.components
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -7,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -15,8 +22,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +45,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -458,7 +464,7 @@ private fun AllIconsPickerSheet(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun CategoryPickerSheet(
     title: String,
@@ -467,8 +473,25 @@ fun CategoryPickerSheet(
     onSelectCategory: (CategoryItem) -> Unit,
     onDismiss: () -> Unit,
     allowSelectingParentWithSubs: Boolean = true,
+    onManageCategories: (() -> Unit)? = null,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val initialExpandedParentId = remember(groups, selectedCategoryId) {
+        if (selectedCategoryId == null) {
+            null
+        } else {
+            groups.firstOrNull { group ->
+                group.subCategories.isNotEmpty() && (
+                    group.parent.id == selectedCategoryId ||
+                        group.subCategories.any { it.id == selectedCategoryId }
+                    )
+            }?.parent?.id
+        }
+    }
+    var expandedParentId by remember(initialExpandedParentId) {
+        mutableStateOf(initialExpandedParentId)
+    }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
@@ -478,118 +501,305 @@ fun CategoryPickerSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
-                .padding(bottom = 24.dp),
+                .padding(bottom = 28.dp),
         ) {
-            Text(
-                text = title,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-
-            LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                items(groups, key = { it.parent.id }) { group ->
-                    val parent = group.parent
-                    val parentSelected = parent.id == selectedCategoryId
-                    val canSelectParent = allowSelectingParentWithSubs || group.subCategories.isEmpty()
-
+                Text(
+                    text = title,
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onManageCategories != null) {
                     Surface(
-                        color = MaterialTheme.colorScheme.surfaceContainerLow,
-                        shape = RoundedCornerShape(20.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        shape = CircleShape,
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                onDismiss()
+                                onManageCategories()
+                            },
                     ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialSymbol.Filled.Rounded(
+                                icon = MaterialSymbols.ADD,
+                                size = 20.dp,
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            )
+                        }
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+
+            val rows = remember(groups) { groups.chunked(4) }
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                rows.forEach { rowGroups ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        rowGroups.forEach { group ->
+                            val parent = group.parent
+                            val hasSubs = group.subCategories.isNotEmpty()
+                            val isDirectSelected = parent.id == selectedCategoryId
+                            val isSubSelected = group.subCategories.any { it.id == selectedCategoryId }
+                            val isExpanded = expandedParentId == parent.id
+                            val isHighlighted = isDirectSelected || isSubSelected || isExpanded
+                            val colors = resolveCategoryColors(parent.colorToken)
+
+                            Column(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .then(
-                                        if (canSelectParent) {
-                                            Modifier.clickable {
-                                                onSelectCategory(parent)
-                                                onDismiss()
-                                            }
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable {
+                                        if (hasSubs) {
+                                            expandedParentId = if (isExpanded) null else parent.id
                                         } else {
-                                            Modifier
-                                        },
-                                    )
-                                    .padding(4.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+                                            onSelectCategory(parent)
+                                            onDismiss()
+                                        }
+                                    }
+                                    .padding(vertical = 6.dp, horizontal = 2.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
                             ) {
-                                CategoryIconBadge(
-                                    iconKey = parent.iconKey,
-                                    colorToken = parent.colorToken,
-                                )
-                                Spacer(modifier = Modifier.width(12.dp))
+                                Box(contentAlignment = Alignment.TopEnd) {
+                                    Surface(
+                                        color = colors.containerColor,
+                                        shape = RoundedCornerShape(18.dp),
+                                        border = if (isHighlighted) {
+                                            BorderStroke(2.dp, colors.accentColor)
+                                        } else {
+                                            null
+                                        },
+                                        modifier = Modifier.size(54.dp),
+                                    ) {
+                                        Box(contentAlignment = Alignment.Center) {
+                                            MaterialSymbol.Filled.Rounded(
+                                                icon = SakuraIconCatalog.resolve(parent.iconKey),
+                                                size = 24.dp,
+                                                tint = colors.contentColor,
+                                            )
+                                        }
+                                    }
+
+                                    if (isDirectSelected || isSubSelected) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accentColor)
+                                                .border(1.5.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            MaterialSymbol.Filled.Rounded(
+                                                icon = MaterialSymbols.CHECK,
+                                                size = 11.dp,
+                                                tint = MaterialTheme.colorScheme.surface,
+                                            )
+                                        }
+                                    } else if (hasSubs) {
+                                        Box(
+                                            modifier = Modifier
+                                                .padding(2.dp)
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accentColor.copy(alpha = 0.85f))
+                                                .border(1.dp, MaterialTheme.colorScheme.surface, CircleShape),
+                                        )
+                                    }
+                                }
+
+                                Spacer(modifier = Modifier.height(6.dp))
+
                                 Text(
                                     text = parent.name,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = MaterialTheme.colorScheme.onSurface,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
+                                    fontSize = 11.sp,
+                                    lineHeight = 14.sp,
+                                    fontWeight = if (isHighlighted) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (isHighlighted) {
+                                        MaterialTheme.colorScheme.onSurface
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (parentSelected) {
-                                    MaterialSymbol.Filled.Rounded(
-                                        icon = MaterialSymbols.CHECK,
-                                        size = 18.dp,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
                             }
+                        }
+                        repeat(4 - rowGroups.size) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        }
+                    }
 
-                            if (group.subCategories.isNotEmpty()) {
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                                    group.subCategories.forEach { sub ->
-                                        val subSelected = sub.id == selectedCategoryId
-                                        val colors = resolveCategoryColors(sub.colorToken)
-                                        Surface(
-                                            color = if (subSelected) {
-                                                MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
-                                            } else {
-                                                MaterialTheme.colorScheme.surface
-                                            },
-                                            shape = RoundedCornerShape(14.dp),
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .clip(RoundedCornerShape(14.dp))
-                                                .clickable {
-                                                    onSelectCategory(sub)
-                                                    onDismiss()
+                    val activeGroup = rowGroups.firstOrNull { it.parent.id == expandedParentId }
+                    AnimatedVisibility(
+                        visible = activeGroup != null,
+                        enter = expandVertically() + fadeIn(),
+                        exit = shrinkVertically() + fadeOut(),
+                    ) {
+                        if (activeGroup != null) {
+                            val parent = activeGroup.parent
+                            val parentColors = resolveCategoryColors(parent.colorToken)
+                            val parentSelected = parent.id == selectedCategoryId
+
+                            Surface(
+                                color = parentColors.containerColor.copy(alpha = 0.35f),
+                                shape = RoundedCornerShape(20.dp),
+                                border = BorderStroke(1.dp, parentColors.accentColor.copy(alpha = 0.3f)),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        CategoryIconBadge(
+                                            iconKey = parent.iconKey,
+                                            colorToken = parent.colorToken,
+                                            size = 28.dp,
+                                            iconSize = 15.dp,
+                                            cornerRadius = 9.dp,
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        Text(
+                                            text = parent.name,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        if (allowSelectingParentWithSubs) {
+                                            Surface(
+                                                color = if (parentSelected) {
+                                                    parentColors.accentColor
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
                                                 },
-                                        ) {
-                                            Row(
-                                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
+                                                shape = CircleShape,
+                                                border = if (parentSelected) {
+                                                    null
+                                                } else {
+                                                    BorderStroke(1.dp, parentColors.accentColor.copy(alpha = 0.45f))
+                                                },
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        onSelectCategory(parent)
+                                                        onDismiss()
+                                                    },
                                             ) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(8.dp)
-                                                        .clip(CircleShape)
-                                                        .background(colors.accentColor),
-                                                )
-                                                Spacer(modifier = Modifier.width(10.dp))
-                                                Text(
-                                                    text = sub.name,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.Medium,
-                                                    color = MaterialTheme.colorScheme.onSurface,
-                                                    modifier = Modifier.weight(1f),
-                                                    maxLines = 1,
-                                                    overflow = TextOverflow.Ellipsis,
-                                                )
-                                                if (subSelected) {
-                                                    MaterialSymbol.Filled.Rounded(
-                                                        icon = MaterialSymbols.CHECK,
-                                                        size = 16.dp,
-                                                        tint = MaterialTheme.colorScheme.primary,
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                                ) {
+                                                    if (parentSelected) {
+                                                        MaterialSymbol.Filled.Rounded(
+                                                            icon = MaterialSymbols.CHECK,
+                                                            size = 12.dp,
+                                                            tint = MaterialTheme.colorScheme.surface,
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = parent.name,
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (parentSelected) {
+                                                            MaterialTheme.colorScheme.surface
+                                                        } else {
+                                                            parentColors.contentColor
+                                                        },
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
                                                     )
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        activeGroup.subCategories.forEach { sub ->
+                                            val subSelected = sub.id == selectedCategoryId
+                                            val subColors = resolveCategoryColors(sub.colorToken)
+                                            Surface(
+                                                color = if (subSelected) {
+                                                    subColors.containerColor
+                                                } else {
+                                                    MaterialTheme.colorScheme.surface
+                                                },
+                                                shape = CircleShape,
+                                                border = BorderStroke(
+                                                    width = if (subSelected) 1.5.dp else 1.dp,
+                                                    color = if (subSelected) {
+                                                        subColors.accentColor
+                                                    } else {
+                                                        MaterialTheme.colorScheme.outlineVariant
+                                                    },
+                                                ),
+                                                modifier = Modifier
+                                                    .clip(CircleShape)
+                                                    .clickable {
+                                                        onSelectCategory(sub)
+                                                        onDismiss()
+                                                    },
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(
+                                                        start = 8.dp,
+                                                        end = 12.dp,
+                                                        top = 7.dp,
+                                                        bottom = 7.dp,
+                                                    ),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .size(22.dp)
+                                                            .clip(CircleShape)
+                                                            .background(subColors.containerColor),
+                                                        contentAlignment = Alignment.Center,
+                                                    ) {
+                                                        MaterialSymbol.Filled.Rounded(
+                                                            icon = SakuraIconCatalog.resolve(sub.iconKey),
+                                                            size = 13.dp,
+                                                            tint = subColors.contentColor,
+                                                        )
+                                                    }
+                                                    Text(
+                                                        text = sub.name,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = if (subSelected) FontWeight.Bold else FontWeight.Medium,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis,
+                                                    )
+                                                    if (subSelected) {
+                                                        MaterialSymbol.Filled.Rounded(
+                                                            icon = MaterialSymbols.CHECK,
+                                                            size = 14.dp,
+                                                            tint = subColors.accentColor,
+                                                        )
+                                                    }
                                                 }
                                             }
                                         }

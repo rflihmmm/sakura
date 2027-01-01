@@ -68,6 +68,7 @@ import id.rflihmmm.sakura.platform.SakuraBackHandler
 import id.rflihmmm.sakura.ui.activity.ActivityScreen
 import id.rflihmmm.sakura.ui.analytics.AnalyticsScreen
 import id.rflihmmm.sakura.ui.budgets.BudgetsScreen
+import id.rflihmmm.sakura.ui.components.RecordTransactionDraft
 import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
@@ -213,6 +214,8 @@ fun App(
             var showAddBudgetSheet by remember { mutableStateOf(false) }
             var activitySelectedDate by remember { mutableStateOf(SakuraDateTime.today()) }
             var txSheetRequest by remember { mutableStateOf<TxSheetRequest?>(null) }
+            var txSheetDraft by remember { mutableStateOf<RecordTransactionDraft?>(null) }
+            var categoriesReturnToTxSheet by remember { mutableStateOf(false) }
 
             SakuraBackHandler(
                 enabled = txSheetRequest != null ||
@@ -220,7 +223,14 @@ fun App(
                     selectedDestination != SakuraDestination.HOME,
             ) {
                 when {
-                    txSheetRequest != null -> txSheetRequest = null
+                    subRoute == AppSubRoute.CATEGORIES && categoriesReturnToTxSheet -> {
+                        categoriesReturnToTxSheet = false
+                        subRoute = AppSubRoute.NONE
+                    }
+                    txSheetRequest != null && subRoute == AppSubRoute.NONE -> {
+                        txSheetRequest = null
+                        txSheetDraft = null
+                    }
                     subRoute == AppSubRoute.CATEGORIES ||
                         subRoute == AppSubRoute.RESTORE_BACKUP ||
                         subRoute == AppSubRoute.ABOUT -> subRoute = AppSubRoute.SETTINGS
@@ -290,7 +300,14 @@ fun App(
                         AppSubRoute.CATEGORIES -> {
                             CategoriesScreen(
                                 categories = categories,
-                                onBackClick = { subRoute = AppSubRoute.SETTINGS },
+                                onBackClick = {
+                                    if (categoriesReturnToTxSheet) {
+                                        categoriesReturnToTxSheet = false
+                                        subRoute = AppSubRoute.NONE
+                                    } else {
+                                        subRoute = AppSubRoute.SETTINGS
+                                    }
+                                },
                                 onCreateCategory = categoryRepository::createCategory,
                                 onUpdateCategory = categoryRepository::updateCategory,
                                 onArchiveCategory = categoryRepository::archiveCategory,
@@ -544,49 +561,59 @@ fun App(
                 }
 
                 val activeTxSheet = txSheetRequest
-                        if (activeTxSheet != null) {
-                            RecordTransactionSheet(
-                                categories = categories,
-                                pockets = pockets,
-                                primaryCurrency = preferences.currency,
-                                exchangeRateClient = exchangeRateClient,
-                                initialDate = activeTxSheet.initialDate,
-                                initialType = activeTxSheet.initialType,
-                                lockTransactionType = activeTxSheet.lockTransactionType,
-                                editingTransaction = activeTxSheet.editing,
-                                onSuggestLabels = { type, query ->
-                                    transactionRepository.suggestLabelHistory(type, query)
-                                },
-                                onDismiss = { txSheetRequest = null },
-                                onSave = { editingId, type, amount, pocketId, toPocketId, categoryId, occurredAt, note, convertedTargetAmount ->
-                                    if (editingId == null) {
-                                        transactionRepository.recordTransaction(
-                                            type = type,
-                                            amount = amount,
-                                            pocketId = pocketId,
-                                            toPocketId = toPocketId,
-                                            categoryId = categoryId,
-                                            occurredAt = occurredAt,
-                                            note = note,
-                                            convertedTargetAmount = convertedTargetAmount,
-                                        )
-                                    } else {
-                                        transactionRepository.updateTransaction(
-                                            id = editingId,
-                                            type = type,
-                                            amount = amount,
-                                            pocketId = pocketId,
-                                            toPocketId = toPocketId,
-                                            categoryId = categoryId,
-                                            occurredAt = occurredAt,
-                                            note = note,
-                                            convertedTargetAmount = convertedTargetAmount,
-                                        )
-                                    }
-                                },
-                                onDelete = transactionRepository::deleteTransaction,
-                            )
-                        }
+                if (activeTxSheet != null && subRoute != AppSubRoute.CATEGORIES) {
+                    RecordTransactionSheet(
+                        categories = categories,
+                        pockets = pockets,
+                        primaryCurrency = preferences.currency,
+                        exchangeRateClient = exchangeRateClient,
+                        initialDate = activeTxSheet.initialDate,
+                        initialType = activeTxSheet.initialType,
+                        lockTransactionType = activeTxSheet.lockTransactionType,
+                        editingTransaction = activeTxSheet.editing,
+                        initialDraft = txSheetDraft,
+                        onOpenManageCategories = { draft ->
+                            txSheetDraft = draft
+                            categoriesReturnToTxSheet = true
+                            subRoute = AppSubRoute.CATEGORIES
+                        },
+                        onSuggestLabels = { type, query ->
+                            transactionRepository.suggestLabelHistory(type, query)
+                        },
+                        onDismiss = {
+                            txSheetRequest = null
+                            txSheetDraft = null
+                        },
+                        onSave = { editingId, type, amount, pocketId, toPocketId, categoryId, occurredAt, note, convertedTargetAmount ->
+                            txSheetDraft = null
+                            if (editingId == null) {
+                                transactionRepository.recordTransaction(
+                                    type = type,
+                                    amount = amount,
+                                    pocketId = pocketId,
+                                    toPocketId = toPocketId,
+                                    categoryId = categoryId,
+                                    occurredAt = occurredAt,
+                                    note = note,
+                                    convertedTargetAmount = convertedTargetAmount,
+                                )
+                            } else {
+                                transactionRepository.updateTransaction(
+                                    id = editingId,
+                                    type = type,
+                                    amount = amount,
+                                    pocketId = pocketId,
+                                    toPocketId = toPocketId,
+                                    categoryId = categoryId,
+                                    occurredAt = occurredAt,
+                                    note = note,
+                                    convertedTargetAmount = convertedTargetAmount,
+                                )
+                            }
+                        },
+                        onDelete = transactionRepository::deleteTransaction,
+                    )
+                }
             }
         }
     }
