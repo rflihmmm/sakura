@@ -780,62 +780,63 @@ fun RecordTransactionSheet(
             Spacer(modifier = Modifier.height(14.dp))
 
             if (selectedType == TransactionType.TRANSFER) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    PocketSelectorCard(
-                        label = strings.txFromPocketLabel,
-                        pockets = activePockets,
-                        selected = fromPocket,
-                        primaryCurrency = primaryCurrency,
-                        onSelect = { picked ->
-                            if (picked.id == toPocket.id) {
-                                toPocket = fromPocket
-                            }
-                            fromPocket = picked
-                            errorMessage = null
-                        },
-                    )
-                    Box(
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = Alignment.Center,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                            shape = CircleShape,
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(CircleShape)
-                                .clickable {
-                                    val temp = fromPocket
+                        PocketSelectorCard(
+                            label = strings.txFromPocketLabel,
+                            pockets = activePockets,
+                            selected = fromPocket,
+                            primaryCurrency = primaryCurrency,
+                            labelInside = true,
+                            onSelect = { picked ->
+                                if (picked.id == toPocket.id) {
+                                    toPocket = fromPocket
+                                }
+                                fromPocket = picked
+                                errorMessage = null
+                            },
+                        )
+                        PocketSelectorCard(
+                            label = strings.txToPocketLabel,
+                            pockets = activePockets,
+                            selected = toPocket,
+                            primaryCurrency = primaryCurrency,
+                            labelInside = true,
+                            onSelect = { picked ->
+                                if (picked.id == fromPocket.id) {
                                     fromPocket = toPocket
-                                    toPocket = temp
-                                    errorMessage = null
-                                },
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                MaterialSymbol.Filled.Rounded(
-                                    icon = MaterialSymbols.SWAP_VERT,
-                                    size = 18.dp,
-                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                                )
-                            }
+                                }
+                                toPocket = picked
+                                errorMessage = null
+                            },
+                        )
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+                        shape = CircleShape,
+                        border = BorderStroke(4.dp, MaterialTheme.colorScheme.surface),
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .size(42.dp)
+                            .clip(CircleShape)
+                            .clickable {
+                                val temp = fromPocket
+                                fromPocket = toPocket
+                                toPocket = temp
+                                errorMessage = null
+                            },
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            MaterialSymbol.Filled.Rounded(
+                                icon = MaterialSymbols.SWAP_VERT,
+                                size = 20.dp,
+                                tint = MaterialTheme.colorScheme.onSurface,
+                            )
                         }
                     }
-                    PocketSelectorCard(
-                        label = strings.txToPocketLabel,
-                        pockets = activePockets,
-                        selected = toPocket,
-                        primaryCurrency = primaryCurrency,
-                        onSelect = { picked ->
-                            if (picked.id == fromPocket.id) {
-                                fromPocket = toPocket
-                            }
-                            toPocket = picked
-                            errorMessage = null
-                        },
-                    )
                 }
             } else {
                 PocketSelectorCard(
@@ -1113,6 +1114,7 @@ private fun PocketSelectorCard(
     selected: PocketItem,
     primaryCurrency: SakuraCurrency,
     onSelect: (PocketItem) -> Unit,
+    labelInside: Boolean = false,
 ) {
     val numberFormat = LocalNumberFormatStyle.current
     val selectedColors = resolveCategoryColors(selected.colorToken)
@@ -1120,25 +1122,27 @@ private fun PocketSelectorCard(
     var showPicker by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxWidth()) {
-        Text(
-            text = label,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(modifier = Modifier.height(6.dp))
+        if (!labelInside) {
+            Text(
+                text = label,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+        }
         Surface(
             color = selectedColors.containerColor.copy(alpha = 0.55f),
-            shape = RoundedCornerShape(18.dp),
+            shape = RoundedCornerShape(20.dp),
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(20.dp))
                 .clickable { showPicker = true },
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = if (labelInside) 13.dp else 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 CategoryIconBadge(
@@ -1150,6 +1154,15 @@ private fun PocketSelectorCard(
                 )
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
+                    if (labelInside) {
+                        Text(
+                            text = label,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                        )
+                    }
                     Text(
                         text = selected.name,
                         fontSize = 14.sp,
