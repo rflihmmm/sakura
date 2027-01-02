@@ -62,6 +62,17 @@ enum class NumberFormatStyle(
 
 val LocalNumberFormatStyle = staticCompositionLocalOf { NumberFormatStyle.US }
 
+enum class HomeBalanceMode(val key: String) {
+    ALL_POCKETS("all_pockets"),
+    PRIMARY_POCKET("primary_pocket");
+
+    companion object {
+        fun fromKey(key: String?): HomeBalanceMode {
+            return entries.firstOrNull { it.key.equals(key, ignoreCase = true) } ?: ALL_POCKETS
+        }
+    }
+}
+
 data class SakuraPreferences(
     val userName: String = "",
     val themeColor: SakuraThemeColor = SakuraThemeColor.PINK,
@@ -74,6 +85,7 @@ data class SakuraPreferences(
     val reminderTime: String = "20:00",
     val setupCompleted: Boolean = true,
     val hideHomeBalance: Boolean = false,
+    val homeBalanceMode: HomeBalanceMode = HomeBalanceMode.ALL_POCKETS,
     val cycleStartDay: Int = 1,
 )
 
@@ -115,6 +127,7 @@ class PreferencesRepository(
             reminderTime = map[PreferenceKeys.REMINDER_TIME] ?: "20:00",
             setupCompleted = map[PreferenceKeys.SETUP_COMPLETED] != "false",
             hideHomeBalance = map[PreferenceKeys.HIDE_HOME_BALANCE] == "true",
+            homeBalanceMode = HomeBalanceMode.fromKey(map[PreferenceKeys.HOME_BALANCE_MODE]),
             cycleStartDay = map[PreferenceKeys.CYCLE_START_DAY]?.toIntOrNull()?.let(::normalizeCycleStartDay) ?: 1,
         )
     }
@@ -186,6 +199,11 @@ class PreferencesRepository(
     fun setHideHomeBalance(hidden: Boolean) {
         persist(PreferenceKeys.HIDE_HOME_BALANCE, hidden.toString())
         _state.update { it.copy(hideHomeBalance = hidden) }
+    }
+
+    fun setHomeBalanceMode(mode: HomeBalanceMode) {
+        persist(PreferenceKeys.HOME_BALANCE_MODE, mode.key)
+        _state.update { it.copy(homeBalanceMode = mode) }
     }
 
     fun setCycleStartDay(day: Int) {

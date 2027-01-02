@@ -446,6 +446,8 @@ fun App(
                                                 primaryCurrency = preferences.currency,
                                                 monthlyBudgetSummary = currentMonthBudgetSummary,
                                                 isBalanceHidden = preferences.hideHomeBalance,
+                                                homeBalanceMode = preferences.homeBalanceMode,
+                                                onHomeBalanceModeChange = preferencesRepository::setHomeBalanceMode,
                                                 onToggleBalanceVisibility = {
                                                     preferencesRepository.setHideHomeBalance(!preferences.hideHomeBalance)
                                                 },

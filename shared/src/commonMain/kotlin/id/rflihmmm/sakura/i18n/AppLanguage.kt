@@ -1000,3 +1000,23 @@ fun sakuraStrings(): SakuraStrings {
         AppLanguage.ID -> IndonesianStrings
     }
 }
+
+val SakuraStrings.homeBalanceSheetTitle: String
+    get() = if (this === IndonesianStrings) "Saldo yang Ditampilkan" else "Displayed Balance"
+
+val SakuraStrings.homeBalanceAllTitle: String
+    get() = if (this === IndonesianStrings) "Semua Saku" else "All Pockets"
+
+val SakuraStrings.homeBalanceAllSubtitle: String
+    get() = if (this === IndonesianStrings) {
+        "Gabungan saldo dari seluruh saku aktif"
+    } else {
+        "Combined balance across active pockets"
+    }
+
+val SakuraStrings.homeBalancePrimarySubtitle: String
+    get() = if (this === IndonesianStrings) {
+        "Hanya saldo saku utama"
+    } else {
+        "Balance of your primary pocket only"
+    }
