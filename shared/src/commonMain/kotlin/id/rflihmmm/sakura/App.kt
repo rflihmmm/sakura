@@ -47,12 +47,18 @@ import id.rflihmmm.sakura.data.LocalNumberFormatStyle
 import id.rflihmmm.sakura.data.PocketRepository
 import id.rflihmmm.sakura.data.PreferencesRepository
 import id.rflihmmm.sakura.data.SakuraDateTime
+import androidx.compose.ui.platform.LocalUriHandler
+import id.rflihmmm.sakura.config.SakuraCreditsConfig
+import id.rflihmmm.sakura.data.GitHubRelease
 import id.rflihmmm.sakura.data.SimpleDate
 import id.rflihmmm.sakura.data.SimpleYearMonth
 import id.rflihmmm.sakura.data.TransactionItem
 import id.rflihmmm.sakura.data.TransactionRepository
 import id.rflihmmm.sakura.data.TransactionType
 import id.rflihmmm.sakura.data.createFrankfurterExchangeRateClient
+import id.rflihmmm.sakura.data.createGitHubUserClient
+import id.rflihmmm.sakura.data.isNewerVersion
+import id.rflihmmm.sakura.data.normalizeVersionTag
 import id.rflihmmm.sakura.db.DatabaseDriverFactory
 import id.rflihmmm.sakura.db.SakuraDatabaseFactory
 import id.rflihmmm.sakura.i18n.LocalAppLanguage
@@ -70,6 +76,8 @@ import id.rflihmmm.sakura.ui.analytics.AnalyticsScreen
 import id.rflihmmm.sakura.ui.budgets.BudgetsScreen
 import id.rflihmmm.sakura.ui.components.RecordTransactionDraft
 import id.rflihmmm.sakura.ui.components.RecordTransactionSheet
+import id.rflihmmm.sakura.ui.components.UpdateAvailableSheet
+import id.rflihmmm.sakura.ui.components.WhatsNewChangelogSheet
 import id.rflihmmm.sakura.ui.home.HomeScreen
 import id.rflihmmm.sakura.ui.navigation.SakuraBottomNavBar
 import id.rflihmmm.sakura.ui.navigation.SakuraDestination
@@ -208,6 +216,8 @@ fun App(
             }
 
             val strings = sakuraStrings()
+            val uriHandler = LocalUriHandler.current
+            val gitHubClient = remember { createGitHubUserClient() }
             var selectedDestination by remember { mutableStateOf(SakuraDestination.HOME) }
             var subRoute by remember { mutableStateOf(AppSubRoute.NONE) }
             var showCreatePocketSheet by remember { mutableStateOf(false) }
@@ -216,6 +226,56 @@ fun App(
             var txSheetRequest by remember { mutableStateOf<TxSheetRequest?>(null) }
             var txSheetDraft by remember { mutableStateOf<RecordTransactionDraft?>(null) }
             var categoriesReturnToTxSheet by remember { mutableStateOf(false) }
+            var startupUpdateRelease by remember { mutableStateOf<GitHubRelease?>(null) }
+            var startupChangelogBody by remember { mutableStateOf<String?>(null) }
+
+            LaunchedEffect(preferences.setupCompleted) {
+                if (!preferences.setupCompleted) return@LaunchedEffect
+                val normalizedCurrent = normalizeVersionTag(appVersion)
+                val lastSeen = preferences.lastSeenAppVersion
+
+                // Fresh install: record current version without showing "What's New".
+                if (lastSeen.isBlank()) {
+                    preferencesRepository.setLastSeenAppVersion(appVersion)
+                } else if (isNewerVersion(lastSeen, appVersion)) {
+                    val cachedMatches = normalizeVersionTag(preferences.pendingChangelogVersion) == normalizedCurrent &&
+                        preferences.pendingChangelogBody.isNotBlank()
+                    val resolvedBody = if (cachedMatches) {
+                        preferences.pendingChangelogBody
+                    } else {
+                        val latest = gitHubClient.fetchLatestRelease(SakuraCreditsConfig.REPOSITORY).getOrNull()
+                        if (latest != null &&
+                            normalizeVersionTag(latest.tagName) == normalizedCurrent &&
+                            !latest.body.isNullOrBlank()
+                        ) {
+                            latest.body
+                        } else {
+                            null
+                        }
+                    }
+
+                    if (!resolvedBody.isNullOrBlank()) {
+                        startupChangelogBody = resolvedBody
+                        return@LaunchedEffect
+                    } else {
+                        preferencesRepository.setLastSeenAppVersion(appVersion)
+                        preferencesRepository.clearPendingChangelog()
+                    }
+                }
+
+                // Check GitHub for a newer release if the 24h cooldown has elapsed.
+                val nowMillis = SakuraDateTime.currentTimeMillis()
+                if (nowMillis < preferences.updateRemindAfterMillis) return@LaunchedEffect
+
+                val latestRelease = gitHubClient.fetchLatestRelease(SakuraCreditsConfig.REPOSITORY).getOrNull()
+                if (latestRelease != null && isNewerVersion(appVersion, latestRelease.tagName)) {
+                    preferencesRepository.setPendingChangelog(
+                        version = latestRelease.tagName,
+                        body = latestRelease.body.orEmpty(),
+                    )
+                    startupUpdateRelease = latestRelease
+                }
+            }
 
             SakuraBackHandler(
                 enabled = txSheetRequest != null ||
@@ -615,6 +675,36 @@ fun App(
                         },
                         onDelete = transactionRepository::deleteTransaction,
                     )
+                }
+
+                val pendingChangelog = startupChangelogBody
+                val pendingUpdate = startupUpdateRelease
+                if (subRoute == AppSubRoute.NONE && txSheetRequest == null) {
+                    if (pendingChangelog != null) {
+                        WhatsNewChangelogSheet(
+                            version = appVersion,
+                            changelogBody = pendingChangelog,
+                            onAcknowledge = {
+                                startupChangelogBody = null
+                                preferencesRepository.setLastSeenAppVersion(appVersion)
+                                preferencesRepository.clearPendingChangelog()
+                            },
+                        )
+                    } else if (pendingUpdate != null) {
+                        UpdateAvailableSheet(
+                            currentVersion = appVersion,
+                            release = pendingUpdate,
+                            appUpdateController = appUpdateController,
+                            onOpenReleasePage = { url -> uriHandler.openUri(url) },
+                            onRemindLater = {
+                                val nextReminder = SakuraDateTime.currentTimeMillis() + 24L * 60L * 60L * 1000L
+                                preferencesRepository.setUpdateRemindAfterMillis(nextReminder)
+                            },
+                            onDismiss = {
+                                startupUpdateRelease = null
+                            },
+                        )
+                    }
                 }
             }
         }

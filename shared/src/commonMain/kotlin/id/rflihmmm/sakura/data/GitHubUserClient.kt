@@ -131,6 +131,10 @@ internal fun parseGitHubReleaseJson(json: String): GitHubRelease? {
  * Compares semantic version strings (e.g. "1.0", "v1.2.0", "1.2.0-beta.1") and returns true
  * if [latestTag] represents a newer release than [currentVersion].
  */
+internal fun normalizeVersionTag(raw: String): String {
+    return raw.trim().removePrefix("v").removePrefix("V").trim()
+}
+
 internal fun isNewerVersion(currentVersion: String, latestTag: String): Boolean {
     val current = parseVersionParts(currentVersion) ?: return false
     val latest = parseVersionParts(latestTag) ?: return false

@@ -87,6 +87,10 @@ data class SakuraPreferences(
     val hideHomeBalance: Boolean = false,
     val homeBalanceMode: HomeBalanceMode = HomeBalanceMode.ALL_POCKETS,
     val cycleStartDay: Int = 1,
+    val updateRemindAfterMillis: Long = 0L,
+    val lastSeenAppVersion: String = "",
+    val pendingChangelogVersion: String = "",
+    val pendingChangelogBody: String = "",
 )
 
 class PreferencesRepository(
@@ -129,6 +133,10 @@ class PreferencesRepository(
             hideHomeBalance = map[PreferenceKeys.HIDE_HOME_BALANCE] == "true",
             homeBalanceMode = HomeBalanceMode.fromKey(map[PreferenceKeys.HOME_BALANCE_MODE]),
             cycleStartDay = map[PreferenceKeys.CYCLE_START_DAY]?.toIntOrNull()?.let(::normalizeCycleStartDay) ?: 1,
+            updateRemindAfterMillis = map[PreferenceKeys.UPDATE_REMIND_AFTER_MILLIS]?.toLongOrNull() ?: 0L,
+            lastSeenAppVersion = map[PreferenceKeys.LAST_SEEN_APP_VERSION]?.trim().orEmpty(),
+            pendingChangelogVersion = map[PreferenceKeys.PENDING_CHANGELOG_VERSION]?.trim().orEmpty(),
+            pendingChangelogBody = map[PreferenceKeys.PENDING_CHANGELOG_BODY].orEmpty(),
         )
     }
 
@@ -210,5 +218,39 @@ class PreferencesRepository(
         val normalized = normalizeCycleStartDay(day)
         persist(PreferenceKeys.CYCLE_START_DAY, normalized.toString())
         _state.update { it.copy(cycleStartDay = normalized) }
+    }
+
+    fun setUpdateRemindAfterMillis(millis: Long) {
+        persist(PreferenceKeys.UPDATE_REMIND_AFTER_MILLIS, millis.toString())
+        _state.update { it.copy(updateRemindAfterMillis = millis) }
+    }
+
+    fun setLastSeenAppVersion(version: String) {
+        val trimmed = version.trim()
+        persist(PreferenceKeys.LAST_SEEN_APP_VERSION, trimmed)
+        _state.update { it.copy(lastSeenAppVersion = trimmed) }
+    }
+
+    fun setPendingChangelog(version: String, body: String) {
+        val trimmedVersion = version.trim()
+        persist(PreferenceKeys.PENDING_CHANGELOG_VERSION, trimmedVersion)
+        persist(PreferenceKeys.PENDING_CHANGELOG_BODY, body)
+        _state.update {
+            it.copy(
+                pendingChangelogVersion = trimmedVersion,
+                pendingChangelogBody = body,
+            )
+        }
+    }
+
+    fun clearPendingChangelog() {
+        persist(PreferenceKeys.PENDING_CHANGELOG_VERSION, "")
+        persist(PreferenceKeys.PENDING_CHANGELOG_BODY, "")
+        _state.update {
+            it.copy(
+                pendingChangelogVersion = "",
+                pendingChangelogBody = "",
+            )
+        }
     }
 }

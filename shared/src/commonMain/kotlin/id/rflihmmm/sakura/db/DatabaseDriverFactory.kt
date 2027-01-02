@@ -25,6 +25,10 @@ object PreferenceKeys {
     const val SETUP_COMPLETED: String = "setup_completed"
     const val HIDE_HOME_BALANCE: String = "hide_home_balance"
     const val HOME_BALANCE_MODE: String = "home_balance_mode"
+    const val UPDATE_REMIND_AFTER_MILLIS: String = "update_remind_after_millis"
+    const val LAST_SEEN_APP_VERSION: String = "last_seen_app_version"
+    const val PENDING_CHANGELOG_VERSION: String = "pending_changelog_version"
+    const val PENDING_CHANGELOG_BODY: String = "pending_changelog_body"
 }
 
 private data class CategorySeedSpec(
